@@ -96,6 +96,9 @@
           </label>
           <div class="flex items-center gap-3">
             <span id="catalog-visible-count" class="font-semibold text-slate-800">表示: 0件</span>
+            <button type="button" id="catalog-load-more-btn" onclick="toggleCatalogLimit()" class="px-3 py-1 rounded-md border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold">
+              全件表示
+            </button>
             <button type="button" id="catalog-reset-filters-btn" class="px-3 py-1 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700">
               絞り込み解除
             </button>
@@ -138,6 +141,11 @@
         </div>
       </div>
       <div id="skill-dict-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      <div class="flex justify-center">
+        <button type="button" id="skill-dict-load-more-btn" onclick="toggleSkillLimit()" class="px-4 py-2 text-xs font-semibold rounded-lg border border-indigo-300 bg-white hover:bg-indigo-50 text-indigo-700">
+          すべてのスキルを表示
+        </button>
+      </div>
     </section>
 
     <!-- 3. 配合ステータス・スキル逆算ビルダー -->
@@ -529,6 +537,51 @@
           <button type="submit" id="cm-submit-btn" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">保存する</button>
         </div>
       </form>
+    </dialog>
+
+    <!-- 特技・特性詳細モーダル -->
+    <dialog id="tokugi-detail-dialog" class="rounded-xl p-0 backdrop:bg-slate-900/50 w-full max-w-lg shadow-xl border border-slate-200">
+      <div class="p-5 sm:p-6 space-y-4 bg-white">
+        <div class="flex items-start justify-between border-b border-slate-200 pb-3 gap-2">
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="td-category" class="px-2 py-0.5 text-[11px] font-bold rounded bg-indigo-100 text-indigo-800">分類</span>
+              <span id="td-elem" class="px-2 py-0.5 text-[11px] font-semibold rounded bg-slate-100 text-slate-700">属性</span>
+            </div>
+            <h3 id="td-name" class="text-lg font-bold text-slate-900 mt-1">特技名</h3>
+          </div>
+          <button type="button" id="td-close-btn" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2">&times;</button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <div>
+            <span class="block text-[11px] text-slate-500">対象範囲</span>
+            <strong id="td-target" class="text-slate-800">-</strong>
+          </div>
+          <div>
+            <span class="block text-[11px] text-slate-500">消費MP目安</span>
+            <strong id="td-mp" class="font-mono text-slate-800">-</strong>
+          </div>
+          <div>
+            <span class="block text-[11px] text-slate-500">依存・計算基準</span>
+            <strong id="td-scale" class="text-slate-800">-</strong>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-700">効果・仕様説明</div>
+          <p id="td-desc" class="text-xs sm:text-sm text-slate-700 leading-relaxed bg-indigo-50/40 p-3 rounded-xl border border-indigo-100"></p>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-700">この項目を習得できるスキル（必要SP）</div>
+          <div id="td-sources" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1"></div>
+        </div>
+
+        <div class="flex justify-end pt-2 border-t border-slate-200">
+          <button type="button" id="td-ok-btn" class="px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-700">閉じる</button>
+        </div>
+      </div>
     </dialog>
 
     <!-- 通知トースト -->
@@ -1278,208 +1331,633 @@
       '黒くかがやく炎': { type: 'breath', elem: 'dark', base: 350, scale: 0.36, desc: '敵全体に闇ブレス特大ダメージ' }
     };
 
-    const STORAGE_KEY_CUSTOM = 'dqm_custom_monsters_v2';
-    const STORAGE_KEY_PARTY = 'dqm_party_state_v2';
+    // 特技・呪文・特性の個別仕様辞書（代表技の詳細定義＋自動判定フォールバック）
+    const TOKUGI_DETAIL_DICTIONARY = {
+      'メラ': { cat: '攻撃・呪文', elem: '火', target: '敵1体', mp: '2', scale: '賢さ依存', desc: '小さな火の玉を飛ばし、敵1体に火属性の呪文小ダメージを与える。' },
+      'ホイミ': { cat: '回復・呪文', elem: 'HP回復', target: '仲間1体', mp: '3', scale: '賢さ依存', desc: '仲間1体のHPを小回復する基本回復呪文。' },
+      'スライムたたき': { cat: '攻撃・打撃', elem: '特攻', target: '敵1体', mp: '4', scale: 'スライム系特攻', desc: 'スライム系の敵1体に対して大きなダメージを与える打撃特技。' },
+      'デイン': { cat: '攻撃・呪文', elem: '電撃', target: '敵1体', mp: '4', scale: '賢さ依存', desc: '小さな稲妻を落とし、敵1体に電撃属性の呪文小ダメージを与える。' },
+      'ピオラ': { cat: '補助・呪文', elem: 'バフ', target: '仲間1体', mp: '4', scale: '素早さ2段階↑', desc: '仲間1体の素早さを上昇させる補助呪文。' },
+      'まぶしい光': { cat: '補助・体技', elem: 'デバフ', target: '敵全体', mp: '6', scale: '幻惑（命中率↓）', desc: '強い閃光で敵全体を幻惑状態にし、物理攻撃を当たりにくくする。' },
+      'ベホイミ': { cat: '回復・呪文', elem: 'HP回復', target: '仲間1体', mp: '8', scale: '賢さ依存', desc: '仲間1体のHPを中回復する回復呪文。' },
+      'かぶとわり': { cat: '攻撃・打撃', elem: 'デバフ（弱体化）', target: '敵1体', mp: '4', scale: '攻撃＋守備力↓', desc: '敵1体に打撃ダメージを与えつつ、確率で守備力を低下（弱体化）させる。' },
+      'メタル斬り': { cat: '攻撃・斬撃', elem: '特攻', target: '敵1体', mp: '4', scale: 'メタル系特攻', desc: 'メタルボディの敵1体にも確実にダメージを通す斬撃特技。' },
+      'だいせつだん': { cat: '攻撃・斬撃', elem: '特攻', target: '敵1体', mp: '8', scale: '特定系統特攻', desc: '敵1体に強烈な斬撃ダメージを与える特攻斬撃技。' },
+      'いわなげ': { cat: '攻撃・体技', elem: '地', target: '敵1体', mp: '4', scale: '地属性体技', desc: '大きな岩を投げつけ、敵1体に地属性の体技ダメージを与える。' },
+      'スクルト': { cat: '補助・呪文', elem: 'バフ', target: '仲間全体', mp: '10', scale: '守備力1段階↑', desc: '仲間全体の守備力を上昇させる補助呪文。' },
+      'マホトーン': { cat: '補助・呪文', elem: '封じ', target: '敵全体', mp: '8', scale: '呪文封じ付与', desc: '敵全体の呪文を確率で封じる補助呪文。' },
+      'せいけんづき': { cat: '攻撃・打撃', elem: '無属性', target: '敵1体', mp: '6', scale: '攻撃力×1.35', desc: '気合を込めた正拳突きで敵1体に大ダメージを与える打撃特技。' },
+      'メガンテ': { cat: '補助・呪文', elem: '即死', target: '敵全体', mp: '全MP', scale: '自爆即死', desc: '自らの命と引き換えに、敵全体を確率で即死させる究極呪文。' },
+      'どくこうげき': { cat: '攻撃・打撃', elem: '毒', target: '敵1体', mp: '3', scale: '打撃＋毒付与', desc: '敵1体に打撃ダメージを与え、確率で毒状態にする。' },
+      'ボミエ': { cat: '補助・呪文', elem: 'デバフ（弱体化）', target: '敵1体', mp: '4', scale: '素早さ↓（弱体化）', desc: '敵1体の素早さを確率で低下（弱体化）させる補助呪文。' },
+      'ねむりこうげき': { cat: '攻撃・打撃', elem: '眠り', target: '敵1体', mp: '3', scale: '打撃＋眠り付与', desc: '敵1体に打撃ダメージを与え、確率で眠り状態にする。' },
+      'あまい息': { cat: '補助・ブレス', elem: '眠り', target: '敵全体', mp: '6', scale: '全体眠り付与', desc: '甘い香りの息を吐き、敵全体を確率で眠り状態にするブレス。' },
+      'やけつく息': { cat: '補助・ブレス', elem: 'マヒ', target: '敵全体', mp: '8', scale: '全体マヒ付与', desc: 'しびれる息を吐き、敵全体を確率でマヒ状態にするブレス。' },
+      'こんらんこうげき': { cat: '攻撃・打撃', elem: '混乱', target: '敵1体', mp: '3', scale: '打撃＋混乱付与', desc: '敵1体に打撃ダメージを与え、確率で混乱状態にする。' },
+      'ザキ': { cat: '補助・呪文', elem: '即死', target: '敵1体', mp: '8', scale: '単体即死', desc: '死の呪文を唱え、敵1体を確率で即死させる。' },
+      'あくま斬り': { cat: '攻撃・斬撃', elem: '特攻', target: '敵1体', mp: '6', scale: '悪魔系特攻', desc: '悪魔系の敵1体に対して大ダメージを与える斬撃特技。' },
+      'いなずま': { cat: '攻撃・体技', elem: '電撃', target: '敵全体', mp: '14', scale: '電撃属性体技', desc: '激しい雷を呼び起こし、敵全体に電撃属性の体技ダメージを与える。' },
+      'いなずま斬り': { cat: '攻撃・斬撃', elem: '電撃', target: '敵1体', mp: '5', scale: '電撃属性斬撃', desc: '雷の力を纏った剣で敵1体に電撃属性の斬撃ダメージを与える。' },
+      'いやしの雨': { cat: '回復・体技', elem: 'HP回復', target: '仲間全体', mp: '20', scale: '全体HP継続/即時回復', desc: '癒やしの雨を降らせ、仲間全体のHPを回復する体技。' },
+      'おうぎのまい': { cat: '攻撃・踊り', elem: '連続攻撃', target: 'ランダム', mp: '12', scale: '連続攻撃踊り', desc: '華麗な舞いでランダムな対象に連続の踊りダメージを与える。' },
+      'おたけび': { cat: '補助・体技', elem: '休み', target: '敵全体', mp: '8', scale: '全体休み付与', desc: 'すさまじい雄叫びで敵全体を確率で1ターン休み状態にする。' },
+      'かえん斬り': { cat: '攻撃・斬撃', elem: '火', target: '敵1体', mp: '4', scale: '火属性斬撃', desc: '炎を纏った一撃で敵1体に火属性の斬撃ダメージを与える。' },
+      'かがやく息': { cat: '攻撃・ブレス', elem: '氷結', target: '敵全体', mp: '24', scale: '氷結属性ブレス', desc: 'まばゆく輝く冷気の息で敵全体に氷結属性のブレス大ダメージを与える。' },
+      'かまいたち': { cat: '攻撃・体技', elem: '風', target: '敵1体', mp: '6', scale: '風属性体技', desc: '鋭い風の刃で敵1体に風属性の体技ダメージを与える。' },
+      'ぎゃくふう': { cat: '補助・体技', elem: 'バフ', target: '仲間全体', mp: '14', scale: 'ブレス反射付与', desc: '仲間全体にブレス攻撃を跳ね返す逆風を発生させる補助体技。' },
+      'くちをふさぐ': { cat: '補助・体技', elem: '封じ', target: '敵1体', mp: '6', scale: '呪文・息封じ付与', desc: '敵1体の口を塞ぎ、確率で呪文やブレスを封じる体技。' },
+      'けもの斬り': { cat: '攻撃・斬撃', elem: '特攻', target: '敵1体', mp: '6', scale: '魔獣系特攻', desc: '魔獣系の敵1体に対して大ダメージを与える斬撃特技。' },
+      'こおりの息': { cat: '攻撃・ブレス', elem: '氷結', target: '敵全体', mp: '10', scale: '氷結属性ブレス', desc: '冷たい息を吐き、敵全体に氷結属性のブレス中ダメージを与える。' },
+      'こごえる吹雪': { cat: '攻撃・ブレス', elem: '氷結', target: '敵全体', mp: '18', scale: '氷結属性ブレス', desc: '凍てつく吹雪で敵全体に氷結属性のブレス大ダメージを与える。' },
+      'さそう踊り': { cat: '補助・踊り', elem: '休み', target: '敵全体', mp: '8', scale: '全体休み付与', desc: '魅惑の踊りで敵全体を確率で休み状態にする踊り特技。' },
+      'さみだれ斬り': { cat: '攻撃・斬撃', elem: '無属性', target: '敵全体', mp: '10', scale: '連続斬撃', desc: '素早い連撃で敵全体に斬撃ダメージを与える。' },
+      'しぜん斬り': { cat: '攻撃・斬撃', elem: '特攻', target: '敵1体', mp: '6', scale: '自然系特攻', desc: '自然系の敵1体に対して大ダメージを与える斬撃特技。' },
+      'しっぷうづき': { cat: '攻撃・打撃', elem: '無属性', target: '敵1体', mp: '4', scale: '先制打撃', desc: '素早く突きを繰り出し、敵1体に打撃ダメージを与える。' },
+      'しゃくねつ': { cat: '攻撃・ブレス', elem: '火', target: '敵全体', mp: '24', scale: '火属性ブレス', desc: '灼熱の炎を吐き出し、敵全体に火属性のブレス大ダメージを与える。' },
+      'しんくうは': { cat: '攻撃・体技', elem: '風', target: '敵全体', mp: '14', scale: '風属性体技', desc: '真空の刃を飛ばし、敵全体に風属性の体技ダメージを与える。' },
+      'しんくう斬り': { cat: '攻撃・斬撃', elem: '風', target: '敵1体', mp: '5', scale: '風属性斬撃', desc: '風の力を纏った剣で敵1体に風属性の斬撃ダメージを与える。' },
+      'じひびき': { cat: '攻撃・体技', elem: '地', target: '敵全体', mp: '12', scale: '地属性体技', desc: '大地を揺るがす衝撃波で敵全体に地属性の体技ダメージを与える。' },
+      'すなけむり': { cat: '補助・体技', elem: 'デバフ', target: '敵全体', mp: '6', scale: '幻惑（命中率↓）', desc: '砂煙を巻き上げ、敵全体を確率で幻惑状態にする体技。' },
+      'たぎる': { cat: '補助・体技', elem: 'バフ', target: '自分', mp: '6', scale: 'テンション・攻撃バフ', desc: '闘志を燃え上がらせ、自分の攻撃力やテンションを高める補助体技。' },
+      'だいぼうぎょ': { cat: '補助・その他', elem: '軽減/無効/反射', target: '自分', mp: '4', scale: '被ダメージ大幅軽減', desc: '身を固く守り、そのターンに受けるダメージを大幅に軽減する。' },
+      'つめたい息': { cat: '攻撃・ブレス', elem: '氷結', target: '敵全体', mp: '5', scale: '氷結属性ブレス', desc: '冷気を吹きつけ、敵全体に氷結属性のブレス小ダメージを与える。' },
+      'つるぎのまい': { cat: '攻撃・踊り', elem: '連続攻撃', target: 'ランダム', mp: '10', scale: '連続攻撃踊り', desc: '剣舞を繰り出し、ランダムな対象に連続の踊りダメージを与える。' },
+      'てっぽう水': { cat: '攻撃・体技', elem: '水', target: '敵全体', mp: '14', scale: '水属性体技', desc: '勢いよく水を噴き出し、敵全体に水属性の体技ダメージを与える。' },
+      'どくの息': { cat: '補助・ブレス', elem: '毒', target: '敵全体', mp: '6', scale: '全体毒付与', desc: '猛毒の息を吐き、敵全体を確率で毒状態にするブレス。' },
+      'なめまわし': { cat: '補助・体技', elem: 'デバフ（休み）', target: '敵1体', mp: '4', scale: '守備力↓＋休み付与', desc: '敵1体を舐め回し、守備力低下と確率で休み状態を与える体技。' },
+      'はげしい炎': { cat: '攻撃・ブレス', elem: '火', target: '敵全体', mp: '18', scale: '火属性ブレス', desc: '激しい炎を吐き出し、敵全体に火属性のブレス大ダメージを与える。' },
+      'はやぶさ斬り': { cat: '攻撃・斬撃', elem: '連続攻撃', target: '敵1体', mp: '6', scale: '2回連続斬撃', desc: '素早い剣さばきで敵1体に2回連続の斬撃ダメージを与える。' },
+      'ばくれつけん': { cat: '攻撃・打撃', elem: '連続攻撃', target: 'ランダム', mp: '12', scale: '連続打撃', desc: '連続拳を繰り出し、ランダムな対象に複数回の打撃ダメージを与える。' },
+      'ひかりのはどう': { cat: '回復・体技', elem: '状態異常回復', target: '仲間全体', mp: '16', scale: '全体異常・弱体解除', desc: '聖なる光で仲間全体の状態異常や能力低下を治療する。' },
+      'ひかりの息': { cat: '攻撃・ブレス', elem: '光（混乱）', target: '敵全体', mp: '14', scale: '光ブレス＋混乱付与', desc: '光の息を吐き、敵全体に光属性のブレスダメージと確率で混乱を与える。' },
+      'ひばしら': { cat: '攻撃・体技', elem: '火', target: '敵1体', mp: '8', scale: '火属性体技', desc: '火柱を噴き上げ、敵1体に火属性の体技ダメージを与える。' },
+      'ひゃくれつなめ': { cat: '補助・体技', elem: 'デバフ（休み）', target: '敵1体', mp: '12', scale: '守備力↓＋休み付与', desc: '連続で舐め回し、敵1体の守備力低下と確率で休み状態を与える体技。' },
+      'ふしぎな踊り': { cat: '補助・踊り', elem: 'MP吸収', target: '敵1体', mp: '0', scale: 'MP吸収踊り', desc: '不思議な踊りで敵1体からMPを吸収する踊り特技。' },
+      'まもりの霧': { cat: '補助・体技', elem: '軽減/無効/反射', target: '自分', mp: '18', scale: 'ダメージ軽減・無効霧', desc: '神秘の霧を発生させ、受けるダメージを軽減・無効化する。' },
+      'まわしげり': { cat: '攻撃・打撃', elem: '無属性', target: '敵全体', mp: '8', scale: '全体打撃', desc: '鋭い回し蹴りで敵全体に無属性の打撃ダメージを与える。' },
+      'みかわしきゃく': { cat: '補助・体技', elem: 'バフ', target: '自分', mp: '6', scale: 'みかわし率↑', desc: '身のこなしを軽くし、自分の物理回避率を上昇させる体技。' },
+      'みがわり': { cat: '補助・体技', elem: '無属性', target: '自分', mp: '6', scale: '被弾肩代わり', desc: '仲間に向かう攻撃を自分が代わりに受ける護りの体技。' },
+      'みずしぶき': { cat: '攻撃・体技', elem: '水', target: '敵1体', mp: '4', scale: '水属性体技', desc: '水しぶきを浴びせ、敵1体に水属性の体技ダメージを与える。' },
+      'みなごろし': { cat: '攻撃・打撃', elem: '無属性', target: 'ランダム', mp: '6', scale: '高威力ランダム打撃', desc: '見境なく殴りかかり、ランダムな対象に強力な打撃ダメージを与える。' },
+      'めいそう': { cat: '回復・体技', elem: 'HP回復', target: '自分', mp: '12', scale: '自分HP大幅回復', desc: '精神を統一し、自分のHPを大きく回復する体技。' },
+      'やいばくだき': { cat: '攻撃・打撃', elem: 'デバフ（弱体化）', target: '敵1体', mp: '4', scale: '攻撃＋攻撃力↓', desc: '敵1体に打撃ダメージを与えつつ、確率で攻撃力を低下（弱体化）させる。' },
+      'やみの息': { cat: '攻撃・ブレス', elem: '闇（封じ）', target: '敵全体', mp: '16', scale: '闇ブレス＋封じ付与', desc: '暗黒の息を吐き、敵全体に闇属性のブレスダメージと確率で封じを与える。' },
+      'スカラ': { cat: '補助呪文', elem: 'バフ', target: '仲間単体', mp: '4', scale: '守備力2段階↑', desc: '仲間単体の守備力を2段階（約1.5倍）上昇させる。' },
+      'スクルト': { cat: '補助呪文', elem: 'バフ', target: '仲間全体', mp: '10', scale: '守備力1段階↑', desc: '仲間全体の守備力を1段階（約1.25倍）上昇させる。' },
+      'ピオラ': { cat: '補助呪文', elem: 'バフ', target: '仲間単体', mp: '4', scale: '素早さ2段階↑', desc: '仲間単体の素早さを2段階上昇させる。' },
+      'ピオリム': { cat: '補助呪文', elem: 'バフ', target: '仲間全体', mp: '10', scale: '素早さ1段階↑', desc: '仲間全体の素早さを1段階上昇させる。' },
+      'インテ': { cat: '補助呪文', elem: 'バフ', target: '仲間単体', mp: '4', scale: '賢さ2段階↑', desc: '仲間単体の賢さを2段階上昇させる。' },
+      'インテラ': { cat: '補助呪文', elem: 'バフ', target: '仲間全体', mp: '10', scale: '賢さ1段階↑', desc: '仲間全体の賢さを1段階上昇させる。' },
+      'ルカニ': { cat: '補助呪文', elem: 'デバフ', target: '敵単体', mp: '4', scale: '守備力2段階↓', desc: '敵単体の守備力を確率で2段階低下させる。' },
+      'ルカナン': { cat: '補助呪文', elem: 'デバフ', target: '敵全体', mp: '10', scale: '守備力1段階↓', desc: '敵全体の守備力を確率で1段階低下させる。' },
+      'ヘナトス': { cat: '補助呪文', elem: 'デバフ', target: '敵単体', mp: '4', scale: '攻撃力2段階↓', desc: '敵単体の攻撃力を確率で2段階低下させる。' },
+      'ヘナトール': { cat: '補助呪文', elem: 'デバフ', target: '敵全体', mp: '10', scale: '攻撃力1段階↓', desc: '敵全体の攻撃力を確率で1段階低下させる。' },
+      'ボミエ': { cat: '補助呪文', elem: 'デバフ', target: '敵単体', mp: '4', scale: '素早さ2段階↓', desc: '敵単体の素早さを確率で2段階低下させる。' },
+      'ボミオス': { cat: '補助呪文', elem: 'デバフ', target: '敵全体', mp: '10', scale: '素早さ1段階↓', desc: '敵全体の素早さを確率で1段階低下させる。' },
+      'フール': { cat: '補助呪文', elem: 'デバフ', target: '敵単体', mp: '4', scale: '賢さ2段階↓', desc: '敵単体の賢さを確率で2段階低下させる。' },
+      'マフール': { cat: '補助呪文', elem: 'デバフ', target: '敵全体', mp: '10', scale: '賢さ1段階↓', desc: '敵全体の賢さを確率で1段階低下させる。' },
+      'フバーハ': { cat: '補助呪文', elem: '軽減/無効/反射', target: '仲間全体', mp: '10', scale: 'ブレス軽減', desc: '仲間全体が受けるブレスダメージを軽減する（1段階で0.5倍、2段階で0.25倍）。' },
+      'バーハ': { cat: '補助呪文', elem: '軽減/無効/反射', target: '仲間単体', mp: '8', scale: '状態異常耐性↑', desc: '仲間の状態異常耐性を上昇させ、状態異常にかかりにくくする。' },
+      'マホカンタ': { cat: '補助呪文', elem: '軽減/無効/反射', target: '自分', mp: '12', scale: '呪文反射', desc: '自分に攻撃呪文を跳ね返す魔法のバリアを張る。' },
+      'キラキラポーン': { cat: '体技', elem: '軽減/無効/反射', target: '仲間単体', mp: '12', scale: '状態異常無効', desc: '仲間単体に数ターンの間、あらゆる状態異常・弱体化を防ぐ護りを与える。' },
+      'ミラクルバリア': { cat: '呪文', elem: '軽減/無効/反射', target: '仲間全体', mp: '24', scale: '呪文・息反射バリア', desc: '仲間全体に呪文とブレスを跳ね返す強力なバリアを張る。' },
+      'ヴェレ': { cat: '補助呪文', elem: '毒', target: '敵単体', mp: '4', scale: '毒付与', desc: '敵単体を確率で毒状態にし、毎ターン継続ダメージを与える。' },
+      'ヴェレーノ': { cat: '補助呪文', elem: '毒', target: '敵全体', mp: '10', scale: '全体毒付与', desc: '敵全体を確率で毒状態にする補助呪文。' },
+      'ヴェレノーマ': { cat: '補助呪文', elem: '猛毒', target: '敵全体', mp: '18', scale: '全体猛毒付与', desc: '敵全体に高確率で猛毒状態を付与する上位毒呪文。' },
+      'ラリホー': { cat: '補助呪文', elem: '眠り', target: '敵単体', mp: '4', scale: '眠り付与', desc: '敵単体を確率で眠り状態にして行動を封じる。' },
+      'ラリホーマ': { cat: '補助呪文', elem: '眠り', target: '敵全体', mp: '10', scale: '全体眠り付与', desc: '敵全体を確率で眠り状態にする補助呪文。' },
+      'メダパニ': { cat: '補助呪文', elem: '混乱', target: '敵単体', mp: '5', scale: '混乱付与', desc: '敵単体を確率で混乱状態にし、行動を制御不能にする。' },
+      'メダパーニャ': { cat: '補助呪文', elem: '混乱', target: '敵全体', mp: '12', scale: '全体混乱付与', desc: '敵全体を確率で混乱状態にする補助呪文。' },
+      'シビー': { cat: '補助呪文', elem: 'マヒ', target: '敵単体', mp: '5', scale: 'マヒ付与', desc: '電撃のしびれで敵単体を確率でマヒ状態にする。' },
+      'シビリーニョ': { cat: '補助呪文', elem: 'マヒ', target: '敵全体', mp: '14', scale: '全体マヒ付与', desc: '敵全体を確率でマヒ状態にする補助呪文。' },
+      'マヌーサ': { cat: '補助呪文', elem: '幻惑', target: '敵全体', mp: '6', scale: '幻惑付与', desc: '幻の煙で敵全体を包み、確率で幻惑状態にして物理命中率を下げる。' },
+      'ザラキ': { cat: '補助呪文', elem: '即死', target: '敵全体', mp: '16', scale: '全体即死', desc: '死の呪文を唱え、敵全体を確率で即死させる。' },
+      'マホトラ': { cat: '補助呪文', elem: 'MP吸収', target: '敵単体', mp: '0', scale: 'MP吸収', desc: '敵単体からMPを奪い取り、自分のMPを回復する。' },
+      'ギガ・マホトラ': { cat: '補助呪文', elem: 'MP吸収', target: '敵ランダム', mp: '0', scale: '複数回MP吸収', desc: '敵ランダムから大量のMPを奪い取り、自分のMPを回復する。' },
+      'はやぶさ斬り': { cat: '斬撃', elem: '無属性', target: '敵単体', mp: '6', scale: '攻撃力×0.75×2', desc: '素早い剣さばきで敵単体に2回連続の通常攻撃ダメージを与える。' },
+      'さみだれ斬り': { cat: '斬撃', elem: '無属性', target: '敵ランダム', mp: '10', scale: '攻撃力×0.55×4', desc: '敵全体にランダムで4回の斬撃ダメージを与える。' },
+      'まじん斬り': { cat: '斬撃', elem: '無属性', target: '敵単体', mp: '8', scale: '命中時必ず会心', desc: '命中率は低いが、当たれば必ず守備力無視の会心の一撃になる豪快な斬撃。' },
+      'ミラクルソード': { cat: '斬撃', elem: '光', target: '敵単体', mp: '8', scale: '与ダメ一部HP回復', desc: '敵単体に斬撃ダメージを与え、与えたダメージの約半分自分のHPを回復する。' },
+      'キングダムソード': { cat: '斬撃', elem: 'デバフ', target: '敵全体', mp: '18', scale: '攻撃力×1.25＋弱体化', desc: '敵全体に斬撃ダメージを与え、確率で弱体化（守備力ダウン等）させる。' },
+      '居合一閃': { cat: '斬撃', elem: '無属性', target: '敵全体', mp: '16', scale: '攻撃力×1.35', desc: '目にも留まらぬ抜刀術で敵全体に無属性の斬撃ダメージを与える。' },
+      'ギガスラッシュ': { cat: '斬撃', elem: '電撃', target: '敵単体', mp: '24', scale: '攻撃力依存', desc: '雷の力を纏った剣で敵単体に電撃属性の斬撃大ダメージを与える。' },
+      'ギガブレイク': { cat: '打撃', elem: '電撃', target: '敵全体', mp: '36', scale: '攻撃力依存', desc: '聖なる雷光を放つ必殺技で敵全体に電撃属性の大ダメージを与える。' },
+      'ギガクロスブレイク': { cat: '斬撃', elem: '電撃', target: '敵全体', mp: '48', scale: '連続攻撃', desc: '十字に交差する極大の雷光斬で敵全体に電撃属性の連続特大ダメージを与える。' },
+      'ダークブレイク': { cat: '斬撃', elem: '闇', target: '敵全体', mp: '48', scale: '連続攻撃', desc: '漆黒の衝撃波を放つ必殺剣で敵全体に闇属性の連続特大ダメージを与える。' },
+      'フリーズブレード': { cat: '斬撃', elem: '氷結', target: '敵全体', mp: '18', scale: '攻撃力＋休み付与', desc: '凍てつく刃で敵全体に氷結属性の斬撃ダメージを与え、確率で休み状態にする。' },
+      '蒼天魔斬': { cat: '斬撃', elem: 'マヒ', target: '敵単体', mp: '14', scale: '攻撃力＋マヒ付与', desc: '渾身の一撃で敵単体に斬撃ダメージを与え、確率でマヒ状態にする。' },
+      'しっぷうづき': { cat: '体技', elem: '風', target: '敵単体', mp: '4', scale: '先制行動＋攻撃力', desc: 'ターンの最初に素早く行動し、敵単体に風属性の体技ダメージを与える。' },
+      'ゆきだま': { cat: '体技', elem: '氷結', target: '敵単体', mp: '4', scale: 'レベル・攻撃依存', desc: '冷たい雪の塊を投げつけ、敵単体に氷結属性の体技ダメージを与える。' },
+      'アサシンアタック': { cat: '打撃', elem: '即死', target: '敵単体', mp: '8', scale: '攻撃力＋即死付与', desc: '急所を突く暗殺術で敵単体に打撃ダメージを与え、確率で即死させる。' },
+      'ウィングブロウ': { cat: '打撃', elem: '風', target: '敵単体', mp: '8', scale: '風連続攻撃', desc: '烈風を纏った連続打撃で敵単体に風属性の連続ダメージを与える。' },
+      'シャイニングボウ': { cat: '打撃', elem: '光', target: '敵ランダム', mp: '22', scale: '光連続攻撃', desc: '無数の光の矢を放ち、敵ランダムに光属性の連続打撃ダメージを与える。' },
+      '氷結らんげき': { cat: '打撃', elem: '氷結', target: '敵ランダム', mp: '14', scale: '氷結連続攻撃', desc: '冷気を纏った連続攻撃で敵ランダムに氷結属性の連続打撃ダメージを与える。' },
+      'ハートブレイク': { cat: '打撃', elem: '休み', target: '敵単体', mp: '6', scale: '攻撃力＋休み付与', desc: '心を砕く一撃で敵単体に打撃ダメージを与え、確率で休み状態にする。' },
+      'タナトスハント': { cat: '打撃', elem: '特攻', target: '敵単体', mp: '8', scale: '毒・マヒ特攻', desc: '毒またはマヒ状態の敵単体に対して威力が大きく跳ね上がる特攻打撃。' },
+      'ヒュプノスハント': { cat: '打撃', elem: '特攻', target: '敵単体', mp: '8', scale: '眠り・混乱特攻', desc: '眠りまたは混乱状態の敵単体に対して威力が大きく跳ね上がる特攻打撃。' },
+      'タナトスムーチョ': { cat: '体技', elem: '特攻', target: '敵全体', mp: '24', scale: '全体毒・マヒ特攻', desc: '敵全体に体技ダメージを与え、毒・マヒ状態の敵には特大ダメージを与える。' },
+      'ヒュプノスムーチョ': { cat: '体技', elem: '特攻', target: '敵全体', mp: '24', scale: '全体眠り・混乱特攻', desc: '敵全体に体技ダメージを与え、眠り・混乱状態の敵には特大ダメージを与える。' },
+      'ばくれつけん': { cat: '体技', elem: '無属性', target: '敵ランダム', mp: '12', scale: '攻撃力×0.55×4', desc: '目にも止まらぬ連続拳で敵ランダムに4回ダメージを与える。' },
+      'アンカーナックル': { cat: '打撃', elem: '無属性', target: '敵単体', mp: '14', scale: 'ラウンド最後行動で威力↑', desc: '行動順がラウンドの最後になるが、条件を満たすと特大威力の打撃ダメージを叩き込む。' },
+      'せいけんづき': { cat: '体技', elem: '無属性', target: '敵単体', mp: '6', scale: '攻撃力×1.35', desc: '気合を込めた正拳突きで敵単体に大ダメージを与える。回避されやすい。' },
+      '必中拳': { cat: '打撃', elem: '無属性', target: '敵単体', mp: '8', scale: 'みかわし無視', desc: 'みかわし率やマヌーサの影響を受けず、敵単体に必ず命中する打撃ダメージを与える。' },
+      '魔神乱打': { cat: '打撃', elem: '無属性', target: '敵ランダム', mp: '24', scale: '連続攻撃', desc: '荒れ狂う連続打撃をランダムな敵に複数回叩き込む上位打撃技。' },
+      'ゴッドスマッシュ': { cat: '体技', elem: '光', target: '敵単体', mp: '34', scale: '攻撃力依存', desc: '神々しい闘気を拳に宿し、敵単体に光属性の超威力体技ダメージを与える。' },
+      'ゴールドフィンガー': { cat: '打撃', elem: 'デバフ', target: '敵単体', mp: '18', scale: 'ダメージ＋バフ解除', desc: '敵単体に打撃ダメージを与えつつ、対象にかかっている有利な状態変化を解除する。' },
+      '会心封じ': { cat: '体技', elem: '封じ', target: '敵単体', mp: '8', scale: '会心封印付与', desc: '敵単体の会心の一撃を封じる体技。' },
+      'マグマ': { cat: '体技', elem: '火', target: '敵全体', mp: '18', scale: 'Lv依存体技', desc: '地中から溶岩を噴き上げ、敵全体に火属性の体技ダメージを与える。' },
+      '火炎竜': { cat: '体技', elem: '火', target: '敵全体', mp: '28', scale: 'Lv依存体技', desc: '炎の竜を召喚し、敵全体に火属性の体技大ダメージを与える。' },
+      'トルネード': { cat: '体技', elem: '風', target: '敵全体', mp: '28', scale: 'Lv依存体技', desc: '巨大な竜巻を発生させ、敵全体に風属性の体技大ダメージを与える。' },
+      'がんせきおとし': { cat: '体技', elem: '地', target: '敵全体', mp: '26', scale: 'Lv依存体技', desc: '無数の巨岩を落とし、敵全体に地属性の体技大ダメージを与える。' },
+      'つなみ': { cat: '体技', elem: '水', target: '敵全体', mp: '26', scale: 'Lv依存体技', desc: '大津波を起こし、敵全体に水属性の体技大ダメージを与える。' },
+      'シルバースパーク': { cat: '体技', elem: '電撃', target: '敵全体', mp: '28', scale: 'Lv依存体技', desc: '白銀の電撃を放ち、敵全体に電撃属性の体技大ダメージを与える。' },
+      'はかいのひとみ': { cat: '体技', elem: '無属性', target: '敵全体', mp: '24', scale: 'Lv依存体技', desc: '破壊の光線を放ち、敵全体に無属性の体技大ダメージを与える。' },
+      '氷結のじゅばく': { cat: '体技', elem: '氷結', target: '敵全体', mp: '26', scale: '氷結＋弱体化', desc: '呪いの冷気で敵全体に氷結属性の体技ダメージを与え、確率で弱体化させる。' },
+      '邪悪なひかり': { cat: '体技', elem: 'デバフ', target: '敵全体', mp: '18', scale: '全体弱体化', desc: '禍々しい光で敵全体を包み、確率で弱体化（各種能力ダウン）させる。' },
+      'ジゴスパーク': { cat: '呪文', elem: '電撃', target: '敵全体', mp: '34', scale: 'Lv・賢さ依存', desc: '地獄の雷撃を炸裂させ、敵全体に電撃属性の極大ダメージを与える。' },
+      'ビッグバン': { cat: '呪文', elem: '爆発', target: '敵全体', mp: '42', scale: 'Lv・賢さ依存', desc: '宇宙誕生級の大爆発で敵全体に爆発属性の極大ダメージを与える。' },
+      'グランドクロス': { cat: '呪文', elem: '光', target: '敵全体', mp: '32', scale: '光・特攻', desc: '聖なる十字架の閃光で敵全体に光属性の大ダメージを与える。' },
+      'アビスハンド': { cat: '呪文', elem: '闇', target: '敵全体', mp: '38', scale: '賢さ依存', desc: '深淵から無数の闇の手を呼び出し、敵全体に闇属性の極大ダメージを与える。' },
+      'メイルストロム': { cat: '呪文', elem: '水', target: '敵全体', mp: '36', scale: '水＋休み付与', desc: '巨大な大渦潮に巻き込み、敵全体に水属性の大ダメージと確率で休みを与える。' },
+      'つるぎのまい': { cat: '踊り', elem: '無属性', target: '敵ランダム', mp: '10', scale: '攻撃力×0.5×4', desc: '舞い踊りながら敵ランダムに4回の連続物理ダメージを与える。' },
+      'ハッスルダンス': { cat: '踊り', elem: 'HP回復', target: '敵ランダム/味方全体', mp: '24', scale: 'Lv・回復力依存', desc: '陽気な踊りで味方のHPを回復する。マホトーン状態でも使用可能。' },
+      'メガザルダンス': { cat: '踊り', elem: '蘇生', target: '仲間全体', mp: '全MP', scale: '自己犠牲全体蘇生', desc: '自らの命と引き換えに、戦闘不能を含む仲間全体をHP満タンで復活させる。' },
+      'アゲハ乱舞': { cat: '踊り', elem: '無属性', target: '敵全体', mp: '24', scale: 'Lv依存踊り', desc: '蝶のように舞い踊り、敵全体に無属性の踊りダメージを与える。' },
+      '死の踊り': { cat: '踊り', elem: '即死', target: '敵全体', mp: '18', scale: '全体即死', desc: '不吉な舞いで敵全体を確率で即死させる踊り特技。' },
+      'いなずまダンス': { cat: '踊り', elem: '電撃', target: '敵全体', mp: '22', scale: 'Lv依存踊り', desc: '雷を呼ぶ舞いで敵全体に電撃属性の踊りダメージを与える。' },
+      '炎のダンス': { cat: '踊り', elem: '火', target: '敵全体', mp: '22', scale: 'Lv依存踊り', desc: '燃え上がる舞いで敵全体に火属性の踊りダメージを与える。' },
+      'メダパニダンス': { cat: '踊り', elem: '混乱', target: '敵全体', mp: '14', scale: '全体混乱付与', desc: '奇妙な踊りで敵全体を確率で混乱状態にする。' },
+      'マホトラ踊り': { cat: '踊り', elem: 'MP吸収', target: '敵単体', mp: '0', scale: 'MP吸収', desc: '不思議な舞いで敵単体からMPを吸収する踊り特技。' },
+      'ミラーステップ': { cat: '踊り', elem: '軽減/無効/反射', target: '仲間全体', mp: '18', scale: '反射ステップ', desc: '華麗なステップで仲間全体に反射バリアを付与する。' },
+      '百花繚乱': { cat: '踊り', elem: '光', target: '敵全体', mp: '28', scale: '攻撃力・Lv依存', desc: '華麗な舞いで敵全体に光属性ダメージを与え、確率で幻惑状態にする。' },
+      'いてつくはどう': { cat: '波動', elem: '補助', target: '敵全体', mp: '16', scale: '敵全体バフ解除', desc: '敵全体にかかっている有利な状態変化（バイキルト・スカラ・マホカンタ等）をすべて打ち消す。' },
+      'ひかりのはどう': { cat: '波動', elem: '補助', target: '仲間全体', mp: '16', scale: '味方全体デバフ解除', desc: '仲間全体にかかっている状態異常や能力低下をすべて治療する。' },
+      'やみのはどう': { cat: '波動', elem: '弱体', target: '敵全体', mp: '20', scale: '全能力段階ダウン', desc: '禍々しい闇の波動で敵全体の攻撃力・守備力・素早さ・賢さを確率で低下させる。' },
+      'まもりの霧': { cat: '体技', elem: '補助', target: '仲間全体', mp: '18', scale: '1回ダメージ無効バリア', desc: '仲間全体に1度だけ敵の攻撃ダメージを完全に無効化する霧を纏わせる。' },
+      'ぎゃくふう': { cat: '体技', elem: '補助', target: '仲間全体', mp: '14', scale: 'ブレス反射', desc: '仲間全体に1ターン、敵のブレス攻撃を跳ね返す逆風を発生させる。' },
+      'みがわり': { cat: '体技', elem: '補助', target: '仲間全体', mp: '6', scale: '味方への攻撃を肩代わり', desc: 'そのターンの間、仲間全体への単体・全体攻撃をすべて自分が代わりに受ける。' },
+      'だいぼうぎょ': { cat: '体技', elem: '補助', target: '自分', mp: '4', scale: '被ダメージ90%軽減', desc: '身を固く守り、そのターンの間に受けるダメージを約10分の1まで大幅に軽減する。' },
+      '息をすいこむ': { cat: 'ブレス', elem: 'バフ', target: '自分', mp: '6', scale: '次ターン息威力2倍', desc: '大きく息を吸い込み、次のターンに使用するブレス特技のダメージを約2倍にする。' },
+      '火の息': { cat: 'ブレス', elem: '火', target: '敵全体', mp: '4', scale: 'Lv依存ブレス', desc: '炎の息を吐き、敵全体に火属性のブレス小ダメージを与える。' },
+      '火炎の息': { cat: 'ブレス', elem: '火', target: '敵全体', mp: '10', scale: 'Lv依存ブレス', desc: '激しい炎の息を吐き、敵全体に火属性のブレス中ダメージを与える。' },
+      'サンドブレス': { cat: 'ブレス', elem: '地', target: '敵全体', mp: '16', scale: '地ブレス＋デバフ', desc: '砂嵐のブレスを吹きつけ、敵全体に地属性のブレスダメージと能力低下を与える。' },
+      '煉獄火炎': { cat: 'ブレス', elem: '火', target: '敵全体', mp: '36', scale: '火ブレス＋休み', desc: 'すべてを焼き尽くす地獄の業火を吐き出し、敵全体に火属性の特大ブレスダメージと確率で休みを与える。' },
+      '絶対零度': { cat: 'ブレス', elem: '氷結', target: '敵全体', mp: '36', scale: '氷結ブレス＋休み', desc: 'あらゆるものを凍てつかせる極寒の吹雪で敵全体に氷結属性の特大ブレスダメージと確率で休みを与える。' },
+      '黒くかがやく炎': { cat: 'ブレス', elem: '闇', target: '敵全体', mp: '38', scale: 'Lv依存ブレス', desc: '漆黒の閃光を伴う暗黒ブレスで敵全体に闇属性の特大ダメージを与える。' },
+      'おぞましいおたけび': { cat: '体技', elem: '休み', target: '敵全体', mp: '26', scale: 'Lv依存＋休み', desc: '魂を揺さぶる咆哮で敵全体に体技ダメージを与え、高確率で休み状態にする。' },
+      '自動HP回復': { cat: '特性・パッシブ', elem: '回復', target: '自分', mp: 'パッシブ', scale: '毎ターンHP回復', desc: '行動終了時に最大HPの一定割合が自動的に回復するパッシブ効果。' },
+      '自動MP回復': { cat: '特性・パッシブ', elem: '回復', target: '自分', mp: 'パッシブ', scale: '毎ターンMP回復', desc: '行動終了時に最大MPの一定割合が自動的に回復するパッシブ効果。' },
+      '消費MP半分': { cat: '特性・パッシブ', elem: '補助', target: '自分', mp: 'パッシブ', scale: '全特技消費MP×0.5', desc: '戦闘中に使用するすべての呪文・特技の消費MPが半分（切り上げ）になるパッシブ効果。' }
+    };
 
+    // 未登録の特技名・ステータス補正名でも仕様と説明を自動生成するヘルパー
+    function getTokugiDetailInfo(itemName) {
+      if (TOKUGI_DETAIL_DICTIONARY[itemName]) {
+        return TOKUGI_DETAIL_DICTIONARY[itemName];
+      }
+
+      // ステータス上昇パッシブ
+      const statMatch = itemName.match(/^(最大HP|最大MP|攻撃力|守備力|すばやさ|かしこさ)\+(\d+)$/);
+      if (statMatch) {
+        return {
+          cat: 'ステータス補正',
+          elem: 'パッシブ',
+          target: '自分',
+          mp: '常時発動',
+          scale: `${statMatch[1]} +${statMatch[2]}`,
+          desc: `該当SPまでスキルポイントを割り振ることで、基礎${statMatch[1]}が永続的に +${statMatch[2]} 上昇する。`
+        };
+      }
+
+      // ガード大パッシブ
+      const guardMatch = itemName.match(/^(.+)ガード大$/);
+      if (guardMatch) {
+        return {
+          cat: '耐性強化パッシブ',
+          elem: guardMatch[1],
+          target: '自分',
+          mp: '常時発動',
+          scale: `${guardMatch[1]}耐性 +50`,
+          desc: `該当SPまでスキルポイントを割り振ることで、${guardMatch[1]}属性・状態異常に対する耐性が大幅に上昇（+50相当）する。`
+        };
+      }
+
+      // 系統斬り
+      if (itemName.endsWith('斬り') || itemName.endsWith('たたき') || itemName.endsWith('せつだん')) {
+        return {
+          cat: '斬撃',
+          elem: itemName.includes('かえん') || itemName.includes('灼熱') ? '火'
+            : itemName.includes('ひょうけつ') || itemName.includes('フリーズ') ? '氷結'
+            : itemName.includes('いなずま') || itemName.includes('閃光') ? '電撃・光'
+            : itemName.includes('しんくう') || itemName.includes('空裂') ? '風'
+            : itemName.includes('暗黒') ? '闇'
+            : itemName.includes('大地') ? '地'
+            : itemName.includes('海波') ? '水' : '無属性',
+          target: '敵単体',
+          mp: '4〜14',
+          scale: '攻撃力依存（特効倍率あり）',
+          desc: `武器や爪で敵単体を切り裂く斬撃特技。特定系統への特効や属性倍率により通常攻撃より高いダメージを与える。`
+        };
+      }
+
+      // ブレス系
+      if (itemName.includes('息') || itemName.includes('吹雪') || itemName.includes('炎') || itemName.includes('ブレス') || itemName === 'しゃくねつ') {
+        return {
+          cat: 'ブレス',
+          elem: itemName.includes('炎') || itemName === 'しゃくねつ' ? '火'
+            : itemName.includes('こおり') || itemName.includes('つめたい') || itemName.includes('吹雪') ? '氷結'
+            : itemName.includes('やみ') ? '闇'
+            : itemName.includes('ひかり') ? '光'
+            : itemName.includes('サンド') ? '地' : '状態異常息',
+          target: '敵全体',
+          mp: '6〜28',
+          scale: 'レベル依存（守備力無視）',
+          desc: `相手の守備力の影響を受けないブレス攻撃。レベルやブレスブレイク特性、フバーハの有無によってダメージが変動する。`
+        };
+      }
+
+      // 状態異常攻撃・踊り・補助
+      if (itemName.includes('こうげき') || itemName.includes('アタック') || itemName.includes('ハント') || itemName.includes('ムーチョ')) {
+        return {
+          cat: '状態異常・特殊物理',
+          elem: '特殊',
+          target: '敵単体〜全体',
+          mp: '4〜22',
+          scale: '攻撃力・異常特効依存',
+          desc: `物理ダメージと同時に毒・眠り・混乱・マヒなどの状態異常を付与、または特定状態異常の敵に対して大ダメージを与える特技。`
+        };
+      }
+
+      if (itemName.includes('踊り') || itemName.includes('ダンス') || itemName.includes('ステップ') || itemName.includes('舞')) {
+        return {
+          cat: '踊り',
+          elem: '特殊',
+          target: '敵全体 / 味方全体',
+          mp: '4〜24',
+          scale: 'レベル・舞踏効果',
+          desc: `踊り系統の特技。マホトーン（呪文封じ）の影響を受けずに発動でき、敵への妨害・ダメージや味方の支援を行う。`
+        };
+      }
+
+      return {
+        cat: '特技・特殊効果',
+        elem: '特殊',
+        target: '敵 / 味方',
+        mp: '6〜30',
+        scale: 'ステータス・Lv依存',
+        desc: `「${itemName}」を発動する。敵への属性・状態異常攻撃や、味方への支援・妨害効果をもたらす固有スキル項目。`
+      };
+    }
+
+    // 状態管理・ストレージ定数・表示件数制限
+    const STORAGE_KEY_CUSTOM_MONSTERS = 'dqm_custom_monsters_v1';
+    const STORAGE_KEY_PARTY = 'dqm_party_state_v1';
     let CATALOG_MONSTERS = [];
+    let partyState = { ally: [], enemy: [] };
     let modalEditingSize = 'S';
     let modalSizeBuffer = {
       S: { traits: [], resists: {} },
       L: { traits: [], resists: {} }
     };
-    let partyState = { ally: [], enemy: [] };
-
-    // コンパクト配列から代表7属性＋19種耐性マップを生成
-    function buildMonsterEntriesFromCompact() {
-      const list = [];
-      COMPACT_MONSTERS.forEach((row, idx) => {
-        const [name, famRaw, rank, st, rs19, sTraits, lTraits, breed] = row;
-        const family = famRaw.endsWith('系') ? famRaw : `${famRaw}系`;
-        const stats = {
-          hp: st[0],
-          mp: st[1],
-          atk: st[2],
-          def: st[3],
-          agi: st[4],
-          wis: st[5]
-        };
-        // rs19: [0:メラ,1:ヒャド,2:ギラ,3:バギ,4:イオ,5:デイン,6:ドルマ,7:ザバ,8:ジバリア...]
-        const baseRes7 = {
-          fire: rs19[0] ?? 0,
-          ice: rs19[1] ?? 0,
-          exp: rs19[4] ?? 0,
-          dark: rs19[6] ?? 0,
-          light: rs19[5] ?? 0,
-          slash: 0,
-          breath: Math.round(((rs19[0] ?? 0) + (rs19[1] ?? 0)) / 2)
-        };
-        const lRes7 = {
-          fire: Math.min(125, baseRes7.fire + 25),
-          ice: Math.min(125, baseRes7.ice + 25),
-          exp: Math.min(125, baseRes7.exp + 25),
-          dark: Math.min(125, baseRes7.dark + 25),
-          light: Math.min(125, baseRes7.light + 25),
-          slash: 25,
-          breath: Math.min(125, baseRes7.breath + 25)
-        };
-
-        // Sサイズエントリ
-        list.push({
-          id: `base-${idx}-S`,
-          baseIndex: idx,
-          name,
-          family,
-          rank,
-          size: 'S',
-          stats,
-          resists: baseRes7,
-          res19: rs19,
-          traits: sTraits || [],
-          skills: [],
-          breed: breed || '',
-          isCustom: false
-        });
-
-        // Lサイズエントリ
-        list.push({
-          id: `base-${idx}-L`,
-          baseIndex: idx,
-          name,
-          family,
-          rank,
-          size: 'L',
-          stats: {
-            hp: Math.round(stats.hp * 1.15),
-            mp: Math.round(stats.mp * 1.1),
-            atk: Math.round(stats.atk * 1.05),
-            def: Math.round(stats.def * 1.05),
-            agi: stats.agi,
-            wis: Math.round(stats.wis * 1.05)
-          },
-          resists: lRes7,
-          res19: rs19.map(v => Math.min(125, v + 25)),
-          traits: lTraits || [],
-          skills: [],
-          breed: breed || '',
-          isCustom: false
-        });
-      });
-
-      // ローカルストレージのカスタム/編集分を統合
-      try {
-        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || '[]');
-        if (Array.isArray(saved)) {
-          saved.forEach(item => {
-            const existIdx = list.findIndex(x => x.id === item.id);
-            if (existIdx >= 0) list[existIdx] = { ...item, isCustom: true };
-            else list.unshift({ ...item, isCustom: true });
-          });
-        }
-      } catch (e) {}
-
-      CATALOG_MONSTERS = list;
-    }
-
-    function saveCustomMonstersToStorage() {
-      const customs = CATALOG_MONSTERS.filter(m => m.isCustom);
-      try {
-        localStorage.setItem(STORAGE_KEY_CUSTOM, JSON.stringify(customs));
-      } catch (e) {}
-    }
+    let catalogLimit = 40;
+    let skillDictLimit = 24;
 
     function showToast(msg) {
       const box = document.getElementById('toast-box');
       if (!box) return;
       box.textContent = msg;
       box.classList.remove('hidden');
-      clearTimeout(box._timer);
-      box._timer = setTimeout(() => box.classList.add('hidden'), 2600);
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2400);
+    }
+
+    function normalizeFamilyName(fam) {
+      if (!fam) return 'スライム系';
+      if (fam === '？？？' || fam === '？？？系') return '？？？系';
+      return fam.endsWith('系') ? fam : `${fam}系`;
+    }
+
+    function mapRes19ToSeven(res19) {
+      const arr = Array.isArray(res19) ? res19 : [];
+      return {
+        fire: Number(arr[0] ?? 0),
+        ice: Number(arr[1] ?? 0),
+        exp: Number(arr[4] ?? 0),
+        dark: Number(arr[6] ?? 0),
+        light: Number(arr[5] ?? 0),
+        slash: Number(arr[2] ?? 0),
+        breath: Number(arr[3] ?? 0)
+      };
+    }
+
+    // コンパクトデータと保存済みカスタムモンスターからS/Lカタログを構築
+    function buildMonsterEntriesFromCompact() {
+      const entries = [];
+      COMPACT_MONSTERS.forEach((row, idx) => {
+        const [name, rawFam, rank, st6, rs19, sTraits, lTraits, breed] = row;
+        const family = normalizeFamilyName(rawFam);
+        const baseStats = {
+          hp: Number(st6?.[0] ?? 1300),
+          mp: Number(st6?.[1] ?? 400),
+          atk: Number(st6?.[2] ?? 550),
+          def: Number(st6?.[3] ?? 500),
+          agi: Number(st6?.[4] ?? 500),
+          wis: Number(st6?.[5] ?? 500)
+        };
+        const res7 = mapRes19ToSeven(rs19);
+        const fullRes19 = RESISTANCE_19_LABELS.map((_, i) => Number(rs19?.[i] ?? 0));
+
+        // Sサイズ
+        entries.push({
+          id: `base-${idx}-S`,
+          name,
+          family,
+          rank,
+          size: 'S',
+          stats: { ...baseStats },
+          resists: { ...res7 },
+          res19: fullRes19,
+          traits: Array.isArray(sTraits) ? [...sTraits] : [],
+          skills: [],
+          breed: breed || '',
+          isCustom: false
+        });
+
+        // Lサイズ（HP/MP強化・耐性+25補正）
+        entries.push({
+          id: `base-${idx}-L`,
+          name,
+          family,
+          rank,
+          size: 'L',
+          stats: {
+            hp: Math.round(baseStats.hp * 1.15),
+            mp: Math.round(baseStats.mp * 1.1),
+            atk: Math.round(baseStats.atk * 1.05),
+            def: Math.round(baseStats.def * 1.05),
+            agi: baseStats.agi,
+            wis: Math.round(baseStats.wis * 1.05)
+          },
+          resists: {
+            fire: Math.min(125, res7.fire + 25),
+            ice: Math.min(125, res7.ice + 25),
+            exp: Math.min(125, res7.exp + 25),
+            dark: Math.min(125, res7.dark + 25),
+            light: Math.min(125, res7.light + 25),
+            slash: Math.min(125, res7.slash + 25),
+            breath: Math.min(125, res7.breath + 25)
+          },
+          res19: fullRes19.map(v => Math.min(125, v + 25)),
+          traits: Array.isArray(lTraits) ? [...lTraits] : [],
+          skills: [],
+          breed: breed || '',
+          isCustom: false
+        });
+      });
+
+      try {
+        const customList = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM_MONSTERS) || '[]');
+        if (Array.isArray(customList)) {
+          customList.forEach(cm => {
+            if (!cm || !cm.id || !cm.name) return;
+            const existingIdx = entries.findIndex(e => e.id === cm.id);
+            if (existingIdx >= 0) entries[existingIdx] = cm;
+            else entries.unshift(cm);
+          });
+        }
+      } catch (e) {
+        console.warn('カスタムモンスターの読み込みに失敗:', e);
+      }
+
+      CATALOG_MONSTERS = entries;
+    }
+
+    function saveCustomMonstersToStorage() {
+      try {
+        const customOnly = CATALOG_MONSTERS.filter(m => m.isCustom);
+        localStorage.setItem(STORAGE_KEY_CUSTOM_MONSTERS, JSON.stringify(customOnly));
+      } catch (e) {
+        console.warn('カスタムモンスターの保存に失敗:', e);
+      }
+    }
+
+    function deleteCustomMonster(id) {
+      CATALOG_MONSTERS = CATALOG_MONSTERS.filter(m => m.id !== id);
+      saveCustomMonstersToStorage();
+      populateSelectOptions();
+      renderCatalog();
+      updateHeaderSummary();
+      showToast('カスタムモンスターを削除しました');
     }
 
     // メインタブ切り替え
-    function switchMainTab(tabId) {
+    function switchMainTab(tabName) {
       const tabs = ['catalog', 'skills', 'builder', 'compare', 'damage', 'party'];
       tabs.forEach(t => {
-        const panel = document.getElementById(`main-panel-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
-        if (panel) panel.classList.toggle('hidden', t !== tabId);
+        const panel = document.getElementById(`main-panel-${t}`);
         if (btn) {
-          btn.className = t === tabId
+          btn.className = t === tabName
             ? 'px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg bg-indigo-600 text-white'
             : 'px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:bg-slate-100';
         }
+        if (panel) {
+          if (t === tabName) panel.classList.remove('hidden');
+          else panel.classList.add('hidden');
+        }
       });
-      if (tabId === 'builder') renderStatusBuilder();
-      if (tabId === 'compare') renderCompare();
-      if (tabId === 'damage') renderDamageCalculator();
-      if (tabId === 'party') renderPartyPanels();
+
+      if (tabName === 'builder') renderStatusBuilder();
+      else if (tabName === 'compare') renderCompare();
+      else if (tabName === 'damage') renderDamageCalculator();
+      else if (tabName === 'party') renderPartyPanels();
+      else if (tabName === 'skills') renderSkillDictionary();
+      else if (tabName === 'catalog') renderCatalog();
+    }
+
+    // 各種セレクトボックスの選択肢初期化
+    function populateSelectOptions() {
+      const skillFilter = document.getElementById('catalog-filter-skill');
+      if (skillFilter) {
+        const currentSkill = skillFilter.value;
+        skillFilter.innerHTML = '<option value="">すべてのスキル</option>' +
+          SKILL_TREES.map(sk => `<option value="${sk.name}">${sk.name}</option>`).join('');
+        skillFilter.value = currentSkill;
+      }
+
+      const monsterOptions = CATALOG_MONSTERS.map(m =>
+        `<option value="${m.id}">${m.name} (${m.size} / ${m.rank})</option>`
+      ).join('');
+
+      const bldMon = document.getElementById('bld-monster');
+      if (bldMon) {
+        const prev = bldMon.value;
+        bldMon.innerHTML = monsterOptions;
+        if (prev && CATALOG_MONSTERS.some(m => m.id === prev)) bldMon.value = prev;
+      }
+
+      for (let i = 0; i < 6; i++) {
+        const slotEl = document.getElementById(`bld-slot-${i}`);
+        if (slotEl) {
+          const prev = slotEl.value;
+          slotEl.innerHTML = monsterOptions;
+          if (prev && CATALOG_MONSTERS.some(m => m.id === prev)) {
+            slotEl.value = prev;
+          } else if (CATALOG_MONSTERS[i * 2]) {
+            slotEl.value = CATALOG_MONSTERS[i * 2].id;
+          }
+        }
+      }
+
+      const persSel = document.getElementById('bld-personality');
+      if (persSel) {
+        persSel.innerHTML = PERSONALITIES.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+      }
+
+      const allTokugis = Array.from(new Set(SKILL_TREES.flatMap(s => s.tokugis))).sort();
+      ['bld-req-tokugi-1', 'bld-req-tokugi-2'].forEach(id => {
+        const sel = document.getElementById(id);
+        if (sel) {
+          const prev = sel.value;
+          sel.innerHTML = '<option value="">指定なし</option>' +
+            allTokugis.map(t => `<option value="${t}">${t}</option>`).join('');
+          sel.value = prev;
+        }
+      });
+
+      const cmpA = document.getElementById('compare-select-a');
+      const cmpB = document.getElementById('compare-select-b');
+      if (cmpA && cmpB) {
+        const prevA = cmpA.value;
+        const prevB = cmpB.value;
+        cmpA.innerHTML = monsterOptions;
+        cmpB.innerHTML = monsterOptions;
+        cmpA.value = prevA || (CATALOG_MONSTERS[0]?.id ?? '');
+        cmpB.value = prevB || (CATALOG_MONSTERS[2]?.id ?? '');
+      }
+
+      const dmgAtk = document.getElementById('dmg-atk-monster');
+      const dmgDef = document.getElementById('dmg-def-monster');
+      const dmgSkill = document.getElementById('dmg-skill-select');
+      if (dmgAtk && dmgDef) {
+        const prevAtk = dmgAtk.value;
+        const prevDef = dmgDef.value;
+        dmgAtk.innerHTML = monsterOptions;
+        dmgDef.innerHTML = monsterOptions;
+        dmgAtk.value = prevAtk || (CATALOG_MONSTERS[0]?.id ?? '');
+        dmgDef.value = prevDef || (CATALOG_MONSTERS[1]?.id ?? '');
+      }
+      if (dmgSkill) {
+        const prevMove = dmgSkill.value;
+        dmgSkill.innerHTML = Object.keys(MOVE_DATABASE).map(mName => `<option value="${mName}">${mName}</option>`).join('');
+        dmgSkill.value = prevMove || 'ギガブレイク';
+      }
+
+      const partyAdd = document.getElementById('party-add-monster');
+      if (partyAdd) {
+        const prevP = partyAdd.value;
+        partyAdd.innerHTML = monsterOptions;
+        if (prevP && CATALOG_MONSTERS.some(m => m.id === prevP)) partyAdd.value = prevP;
+      }
+    }
+
+    function toggleCatalogLimit() {
+      catalogLimit = catalogLimit < CATALOG_MONSTERS.length ? CATALOG_MONSTERS.length : 40;
+      renderCatalog();
+    }
+
+    function toggleSkillLimit() {
+      skillDictLimit = skillDictLimit < SKILL_TREES.length ? SKILL_TREES.length : 24;
+      renderSkillDictionary();
     }
 
     // モンスター一覧描画
     function renderCatalog() {
-      const kw = (document.getElementById('catalog-filter-keyword').value || '').trim().toLowerCase();
-      const fam = document.getElementById('catalog-filter-family').value;
-      const rnk = document.getElementById('catalog-filter-rank').value;
-      const sz = document.getElementById('catalog-filter-size').value;
-      const sk = document.getElementById('catalog-filter-skill').value;
-      const customOnly = document.getElementById('catalog-filter-custom-only').checked;
+      const tbody = document.getElementById('catalog-table-body');
+      const countEl = document.getElementById('catalog-visible-count');
+      const moreBtn = document.getElementById('catalog-load-more-btn');
+      if (!tbody) return;
+
+      const kw = (document.getElementById('catalog-filter-keyword')?.value || '').trim().toLowerCase();
+      const fam = document.getElementById('catalog-filter-family')?.value || '';
+      const rnk = document.getElementById('catalog-filter-rank')?.value || '';
+      const sz = document.getElementById('catalog-filter-size')?.value || '';
+      const sk = document.getElementById('catalog-filter-skill')?.value || '';
+      const customOnly = Boolean(document.getElementById('catalog-filter-custom-only')?.checked);
 
       const filtered = CATALOG_MONSTERS.filter(m => {
+        if (customOnly && !m.isCustom) return false;
         if (fam && m.family !== fam) return false;
         if (rnk && m.rank !== rnk) return false;
         if (sz && m.size !== sz) return false;
-        if (customOnly && !m.isCustom) return false;
-        if (sk && !(m.skills || []).includes(sk)) return false;
-        if (!kw) return true;
-        const hay = [
-          m.name, m.family, m.rank, m.size,
-          ...(m.traits || []), ...(m.skills || []), m.breed || ''
-        ].join(' ').toLowerCase();
-        return hay.includes(kw);
+        if (sk) {
+          const tree = SKILL_TREES.find(t => t.name === sk);
+          const inMon = (m.skills || []).includes(sk);
+          const inTree = tree ? tree.tokugis.some(tg => (m.traits || []).includes(tg)) : false;
+          if (!inMon && !inTree && !m.name.includes(sk)) return false;
+        }
+        if (kw) {
+          const hay = [
+            m.name,
+            m.family,
+            m.rank,
+            ...(m.traits || []),
+            ...(m.skills || []),
+            m.breed || ''
+          ].join(' ').toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
       });
 
-      document.getElementById('catalog-visible-count').textContent =
-        `表示: ${filtered.length}件 / 全${CATALOG_MONSTERS.length}件（${COMPACT_MONSTERS.length}種×S/L）`;
+      const shown = filtered.slice(0, catalogLimit);
+      if (countEl) {
+        countEl.textContent = `表示: ${shown.length} / ${filtered.length}件`;
+      }
+      if (moreBtn) {
+        if (filtered.length <= 40) {
+          moreBtn.classList.add('hidden');
+        } else {
+          moreBtn.classList.remove('hidden');
+          moreBtn.textContent = catalogLimit < filtered.length ? `全件表示 (${filtered.length}件)` : '40件表示に戻す';
+        }
+      }
 
-      const tbody = document.getElementById('catalog-table-body');
-      if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="12" class="py-8 text-center text-slate-400">条件に一致するモンスターがありません</td></tr>';
+      if (shown.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="12" class="py-8 text-center text-slate-400 text-sm">条件に一致するモンスターが見つかりませんでした。</td></tr>';
         return;
       }
 
-      tbody.innerHTML = filtered.slice(0, 250).map(m => {
-        const resHighlights = Object.entries(m.resists || {})
-          .filter(([, v]) => v >= 50 || v < 0)
-          .map(([k, v]) => {
-            const cls = v >= 100 ? 'bg-emerald-100 text-emerald-800' : v >= 50 ? 'bg-sky-100 text-sky-800' : 'bg-rose-100 text-rose-800';
-            return `<span class="px-1.5 py-0.5 rounded text-[10px] font-semibold ${cls}">${RESIST_LABELS[k] || k}:${v}</span>`;
-          }).join(' ');
-
+      tbody.innerHTML = shown.map(m => {
+        const traitsText = (m.traits || []).join(', ');
+        const breedText = m.breed ? ` / 配合: ${m.breed}` : '';
+        const resSummary = `炎${m.resists.fire} 氷${m.resists.ice} 爆${m.resists.exp} 闇${m.resists.dark} 光${m.resists.light}`;
         return `
-          <tr class="hover:bg-slate-50 transition">
-            <td class="py-2.5 px-3 font-bold text-slate-900">
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-2.5 px-3 font-bold text-slate-900 whitespace-nowrap">
               ${m.name}
-              ${m.isCustom ? '<span class="ml-1 px-1.5 py-0.5 text-[10px] rounded bg-amber-100 text-amber-800">編集済</span>' : ''}
+              ${m.isCustom ? '<span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800">カスタム</span>' : ''}
             </td>
-            <td class="py-2.5 px-2">
-              <span class="px-2 py-0.5 rounded text-xs font-bold ${m.size === 'L' ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-800'}">${m.size}</span>
+            <td class="py-2.5 px-2 whitespace-nowrap">
+              <span class="px-2 py-0.5 text-xs font-semibold rounded ${m.size === 'L' ? 'bg-purple-100 text-purple-800' : 'bg-sky-100 text-sky-800'}">${m.size}</span>
             </td>
-            <td class="py-2.5 px-2 text-xs text-slate-700">${m.family}</td>
-            <td class="py-2.5 px-2"><span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-xs font-bold">${m.rank}</span></td>
+            <td class="py-2.5 px-2 text-xs text-slate-700 whitespace-nowrap">${m.family}</td>
+            <td class="py-2.5 px-2 text-xs font-semibold text-slate-800 whitespace-nowrap">${m.rank}</td>
             <td class="py-2.5 px-2 font-mono text-xs">${m.stats.hp}</td>
             <td class="py-2.5 px-2 font-mono text-xs">${m.stats.mp}</td>
             <td class="py-2.5 px-2 font-mono text-xs">${m.stats.atk}</td>
             <td class="py-2.5 px-2 font-mono text-xs">${m.stats.def}</td>
             <td class="py-2.5 px-2 font-mono text-xs">${m.stats.agi}</td>
             <td class="py-2.5 px-2 font-mono text-xs">${m.stats.wis}</td>
-            <td class="py-2.5 px-3 text-xs space-y-1">
-              <div class="text-slate-700">${(m.traits || []).join(' / ') || '-'}</div>
-              <div class="flex flex-wrap gap-1">${resHighlights}</div>
-              ${m.breed ? `<div class="text-[11px] text-slate-500">配合: ${m.breed}</div>` : ''}
+            <td class="py-2.5 px-3 text-xs text-slate-600 max-w-md">
+              <div class="truncate" title="${traitsText}${breedText}">${traitsText}${breedText}</div>
+              <div class="text-[11px] text-slate-400 font-mono">${resSummary}</div>
             </td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-              <button type="button" onclick="openMonsterModal('${m.id}')" class="px-2.5 py-1 text-xs rounded border border-slate-300 hover:bg-slate-100 text-slate-700">編集</button>
-              <button type="button" onclick="sendToBuilder('${m.id}')" class="px-2.5 py-1 text-xs rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold">逆算へ</button>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap text-xs space-x-1">
+              <button type="button" onclick="openMonsterModal('${m.id}')" class="px-2 py-1 rounded border border-slate-300 hover:bg-slate-100 text-slate-700">編集</button>
+              ${m.isCustom ? `<button type="button" onclick="deleteCustomMonster('${m.id}')" class="px-2 py-1 rounded border border-rose-200 hover:bg-rose-50 text-rose-600">削除</button>` : ''}
             </td>
           </tr>
         `;
@@ -1488,21 +1966,37 @@
 
     // スキル辞典描画
     function renderSkillDictionary() {
-      const kw = (document.getElementById('skill-dict-search').value || '').trim().toLowerCase();
+      const grid = document.getElementById('skill-dict-grid');
+      const countEl = document.getElementById('skill-dict-count');
+      const moreBtn = document.getElementById('skill-dict-load-more-btn');
+      if (!grid) return;
+
+      const q = (document.getElementById('skill-dict-search')?.value || '').trim().toLowerCase();
       const filtered = SKILL_TREES.filter(sk => {
-        if (!kw) return true;
-        return sk.name.toLowerCase().includes(kw) ||
-          sk.items.some(it => it.name.toLowerCase().includes(kw) || String(it.sp).includes(kw));
+        if (!q) return true;
+        if (sk.name.toLowerCase().includes(q)) return true;
+        return sk.items.some(it => it.name.toLowerCase().includes(q));
       });
 
-      document.getElementById('skill-dict-count').textContent = `表示: ${filtered.length}件 / 全${SKILL_TREES.length}種`;
-      const grid = document.getElementById('skill-dict-grid');
-      if (filtered.length === 0) {
-        grid.innerHTML = '<div class="col-span-full py-10 text-center bg-white rounded-xl border border-slate-200 text-slate-400">該当するスキルが見つかりません</div>';
+      const shown = filtered.slice(0, skillDictLimit);
+      if (countEl) {
+        countEl.textContent = `表示: ${shown.length} / ${filtered.length}件`;
+      }
+      if (moreBtn) {
+        if (filtered.length <= 24) {
+          moreBtn.classList.add('hidden');
+        } else {
+          moreBtn.classList.remove('hidden');
+          moreBtn.textContent = skillDictLimit < filtered.length ? `すべてのスキルを表示 (${filtered.length}件)` : '24件表示に戻す';
+        }
+      }
+
+      if (shown.length === 0) {
+        grid.innerHTML = '<div class="col-span-full py-8 text-center text-slate-400 text-sm">一致するスキルが見つかりませんでした。</div>';
         return;
       }
 
-      grid.innerHTML = filtered.map(sk => `
+      grid.innerHTML = shown.map(sk => `
         <article class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col gap-2.5">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2">
             <h3 class="font-bold text-slate-900 text-sm">${sk.name}</h3>
@@ -1510,82 +2004,16 @@
           </div>
           <ul class="space-y-1 text-xs">
             ${sk.items.map(it => `
-              <li class="flex items-center justify-between px-2 py-1 rounded bg-slate-50">
-                <span class="text-slate-800">${it.name}</span>
-                <span class="font-mono font-semibold text-indigo-600">${it.sp}SP</span>
+              <li>
+                <button type="button" onclick="openTokugiDetailModal('${it.name.replace(/'/g, "\\'")}')" class="w-full flex items-center justify-between px-2 py-1.5 rounded bg-slate-50 hover:bg-indigo-50 hover:text-indigo-700 text-left transition group cursor-pointer" title="クリックして仕様・説明を表示">
+                  <span class="text-slate-800 group-hover:text-indigo-700 font-medium underline decoration-dotted decoration-slate-300 group-hover:decoration-indigo-400 underline-offset-2">${it.name}</span>
+                  <span class="font-mono font-semibold text-indigo-600">${it.sp}SP</span>
+                </button>
               </li>
             `).join('')}
           </ul>
         </article>
       `).join('');
-    }
-
-    // 逆算ビルダー初期化・計算
-    function populateSelectOptions() {
-      const monsterOpts = CATALOG_MONSTERS.map(m => `<option value="${m.id}">${m.name} [${m.size} / ${m.rank}]</option>`).join('');
-      const bldMon = document.getElementById('bld-monster');
-      if (bldMon) bldMon.innerHTML = monsterOpts;
-
-      for (let i = 0; i < 6; i++) {
-        const slotEl = document.getElementById(`bld-slot-${i}`);
-        if (slotEl) slotEl.innerHTML = monsterOpts;
-      }
-
-      const compA = document.getElementById('compare-select-a');
-      const compB = document.getElementById('compare-select-b');
-      if (compA) compA.innerHTML = monsterOpts;
-      if (compB) {
-        compB.innerHTML = monsterOpts;
-        if (CATALOG_MONSTERS.length > 2) compB.selectedIndex = 2;
-      }
-
-      const dmgAtk = document.getElementById('dmg-atk-monster');
-      const dmgDef = document.getElementById('dmg-def-monster');
-      if (dmgAtk) dmgAtk.innerHTML = monsterOpts;
-      if (dmgDef) {
-        dmgDef.innerHTML = monsterOpts;
-        if (CATALOG_MONSTERS.length > 4) dmgDef.selectedIndex = 4;
-      }
-
-      const partySel = document.getElementById('party-add-monster');
-      if (partySel) partySel.innerHTML = monsterOpts;
-
-      const persSel = document.getElementById('bld-personality');
-      if (persSel) {
-        persSel.innerHTML = PERSONALITIES.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
-      }
-
-      // 全特技一覧抽出
-      const allTokugiSet = new Set();
-      SKILL_TREES.forEach(s => s.tokugis.forEach(t => allTokugiSet.add(t)));
-      const tokugiOpts = '<option value="">指定なし</option>' +
-        Array.from(allTokugiSet).sort().map(t => `<option value="${t}">${t}</option>`).join('');
-      const req1 = document.getElementById('bld-req-tokugi-1');
-      const req2 = document.getElementById('bld-req-tokugi-2');
-      if (req1) req1.innerHTML = tokugiOpts;
-      if (req2) req2.innerHTML = tokugiOpts;
-
-      // スキル一覧フィルタ
-      const catSkillSel = document.getElementById('catalog-filter-skill');
-      if (catSkillSel) {
-        catSkillSel.innerHTML = '<option value="">すべてのスキル</option>' +
-          SKILL_TREES.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
-      }
-
-      // ダメージ計算機技リスト
-      const dmgSkillSel = document.getElementById('dmg-skill-select');
-      if (dmgSkillSel) {
-        dmgSkillSel.innerHTML = Object.keys(MOVE_DATABASE).map(k => `<option value="${k}">${k}</option>`).join('');
-      }
-    }
-
-    function sendToBuilder(monsterId) {
-      switchMainTab('builder');
-      const sel = document.getElementById('bld-monster');
-      if (sel) {
-        sel.value = monsterId;
-        onBuilderMonsterChange();
-      }
     }
 
     function onBuilderMonsterChange() {
@@ -2174,6 +2602,8 @@
 
     document.getElementById('cm-close-btn').addEventListener('click', () => document.getElementById('custom-monster-dialog').close());
     document.getElementById('cm-cancel-btn').addEventListener('click', () => document.getElementById('custom-monster-dialog').close());
+    document.getElementById('td-close-btn').addEventListener('click', () => document.getElementById('tokugi-detail-dialog').close());
+    document.getElementById('td-ok-btn').addEventListener('click', () => document.getElementById('tokugi-detail-dialog').close());
 
     function updateHeaderSummary() {
       document.getElementById('header-data-summary').textContent =
