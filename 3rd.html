@@ -2877,6 +2877,190 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
         }
       }
     }
+
+	let editingEntryKind = 'skill';
+    let editingEntryId = null;
+
+    function openEntryCrudModal(kind, entryId = null) {
+      editingEntryKind = kind;
+      editingEntryId = entryId;
+
+      const dialog = document.getElementById('entry-crud-dialog');
+      const titleEl = document.getElementById('ec-dialog-title');
+      const kindInput = document.getElementById('ec-kind');
+      const idInput = document.getElementById('ec-edit-id');
+      const nameInput = document.getElementById('ec-name');
+      const categoryWrap = document.getElementById('ec-category-wrap');
+      const categoryInput = document.getElementById('ec-category');
+      const lineupWrap = document.getElementById('ec-skill-lineup-wrap');
+      const lineupInput = document.getElementById('ec-skill-lineup');
+      const descWrap = document.getElementById('ec-desc-wrap');
+      const descInput = document.getElementById('ec-description');
+
+      if (!dialog) return;
+
+      const labelMap = {
+        skill: 'スキル',
+        trait: '特性',
+        tokugi: '特技'
+      };
+      const baseLabel = labelMap[kind] || '項目';
+      if (titleEl) {
+        titleEl.textContent = entryId ? `${baseLabel}を編集` : `${baseLabel}を追加`;
+      }
+      if (kindInput) kindInput.value = kind;
+      if (idInput) idInput.value = entryId || '';
+
+      if (categoryWrap) categoryWrap.classList.toggle('hidden', kind !== 'tokugi');
+      if (lineupWrap) lineupWrap.classList.toggle('hidden', kind !== 'skill');
+      if (descWrap) descWrap.classList.toggle('hidden', kind === 'skill');
+
+      // 初期化
+      if (nameInput) nameInput.value = '';
+      if (categoryInput) categoryInput.value = '';
+      if (lineupInput) lineupInput.value = '';
+      if (descInput) descInput.value = '';
+
+      // 編集時なら既存データを反映
+      if (entryId) {
+        if (kind === 'skill' && typeof SKILL_TREES !== 'undefined') {
+          const target = SKILL_TREES.find(s => s.id === entryId);
+          if (target) {
+            if (nameInput) nameInput.value = target.name || '';
+            if (lineupInput) {
+              const lines = (target.items || []).map(it => `${it.name}_${Number(it.sp) || 0}`);
+              lineupInput.value = lines.join('\n');
+            }
+          }
+        } else if (kind === 'trait' && typeof TRAITS_LIST !== 'undefined') {
+          const target = TRAITS_LIST.find(t => t.id === entryId);
+          if (target) {
+            if (nameInput) nameInput.value = target.name || '';
+            if (descInput) descInput.value = target.description || '';
+          }
+        } else if (kind === 'tokugi' && typeof TOKUGI_LIST !== 'undefined') {
+          const target = TOKUGI_LIST.find(tk => tk.id === entryId);
+          if (target) {
+            if (nameInput) nameInput.value = target.name || '';
+            if (categoryInput) categoryInput.value = target.category || '';
+            if (descInput) descInput.value = target.description || '';
+          }
+        }
+      }
+
+      if (!dialog.open) dialog.showModal();
+    }
+
+    function openSkillModal(id = null) {
+      openEntryCrudModal('skill', id);
+    }
+
+    function openTraitModal(id = null) {
+      openEntryCrudModal('trait', id);
+    }
+
+    function openTokugiModal(id = null) {
+      openEntryCrudModal('tokugi', id);
+    }
+
+	function normalizeTraitFromJson(raw, index = 0) {
+      if (typeof raw === 'string') {
+        const name = raw.trim();
+        if (!name) throw new Error(`${index + 1}件目: 特性名が空です`);
+        return { id: `trait-${Date.now()}-${index}`, name, description: '', isCustom: true };
+      }
+      const name = String(raw?.name || '').trim();
+      if (!name) throw new Error(`${index + 1}件目: 特性名が空です`);
+      return {
+        id: raw.id || `trait-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        description: String(raw.description || raw.desc || '').trim(),
+        isCustom: true
+      };
+    }
+
+    function normalizeTokugiFromJson(raw, index = 0) {
+      if (typeof raw === 'string') {
+        const name = raw.trim();
+        if (!name) throw new Error(`${index + 1}件目: 特技名が空です`);
+        return { id: `tokugi-${Date.now()}-${index}`, name, category: '', description: '', isCustom: true };
+      }
+      const name = String(raw?.name || '').trim();
+      if (!name) throw new Error(`${index + 1}件目: 特技名が空です`);
+      return {
+        id: raw.id || `tokugi-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        category: String(raw.category || raw.type || '').trim(),
+        description: String(raw.description || raw.desc || '').trim(),
+        isCustom: true
+      };
+    }
+
+    function normalizeSkillFromJson(raw, index = 0) {
+      const name = String(raw?.name || '').trim();
+      if (!name) throw new Error(`${index + 1}件目: スキル名が空です`);
+
+      let items = [];
+      if (Array.isArray(raw.items)) {
+        items = raw.items
+          .map(it => {
+            if (typeof it === 'string') {
+              const parts = it.split('_');
+              return { name: String(parts[0] || '').trim(), sp: Number(parts[1]) || 0 };
+            }
+            return { name: String(it?.name || '').trim(), sp: Number(it?.sp) || 0 };
+          })
+          .filter(it => it.name);
+      } else if (typeof raw.lineup === 'string') {
+        items = raw.lineup
+          .split(/\r?\n/)
+          .map(line => line.trim())
+          .filter(Boolean)
+          .map(line => {
+            const parts = line.split('_');
+            return { name: String(parts[0] || '').trim(), sp: Number(parts[1]) || 0 };
+          })
+          .filter(it => it.name);
+      }
+
+      const built = typeof buildSkillTreeFromNameAndItems === 'function'
+        ? buildSkillTreeFromNameAndItems(name, items)
+        : { name, items, tokugis: items.map(x => x.name), stats: {}, res: {} };
+
+      return {
+        ...built,
+        id: raw.id || `skill-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+        isCustom: true
+      };
+    }
+
+    function exportTraitsToJson() {
+      const list = (typeof TRAITS_LIST !== 'undefined' ? TRAITS_LIST : []).map(t => ({
+        name: t.name,
+        description: t.description || ''
+      }));
+      downloadJsonFile('dqm3rd_traits.json', list);
+      if (typeof showToast === 'function') showToast('特性JSONを出力しました');
+    }
+
+    function exportTokugisToJson() {
+      const list = (typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : []).map(tk => ({
+        name: tk.name,
+        category: tk.category || '',
+        description: tk.description || ''
+      }));
+      downloadJsonFile('dqm3rd_tokugis.json', list);
+      if (typeof showToast === 'function') showToast('特技JSONを出力しました');
+    }
+
+    function exportSkillsToJson() {
+      const list = (typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : []).map(s => ({
+        name: s.name,
+        items: (s.items || []).map(it => ({ name: it.name, sp: Number(it.sp) || 0 }))
+      }));
+      downloadJsonFile('dqm3rd_skills.json', list);
+      if (typeof showToast === 'function') showToast('スキルJSONを出力しました');
+    }
 	  
   </script>
 </body>
