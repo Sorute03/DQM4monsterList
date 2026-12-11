@@ -1908,48 +1908,62 @@
         `登録モンスター: ${CATALOG_MONSTERS.length}件（初期リストなし運用 / フォーム・JSON対応） / 性格: ${PERSONALITIES.length}種 / スキル: ${SKILL_TREES.length}種`;
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      await initMonsterCatalog();
-	  populateSelectOptions();
-	  await loadPartyFromStorage();
-	  await syncStartupJsonSelectUI();
+   window.addEventListener('DOMContentLoaded', async () => {
+	  if (typeof initMonsterCatalog === 'function') {
+	    await initMonsterCatalog();
+	  }
+	  if (typeof initAccessoriesList === 'function') {
+	    await initAccessoriesList();
+	  }
+	  if (typeof rebuildTraitsAndTokugis === 'function') {
+	    await rebuildTraitsAndTokugis();
+	  }
 	
-	  const startupUrl = await getStartupJsonUrl();
-	  if (startupUrl) {
+	  populateSelectOptions();
+	
+	  if (typeof loadPartyFromStorage === 'function') {
+	    await loadPartyFromStorage();
+	  }
+	  if (typeof syncStartupJsonSelectUI === 'function') {
+	    await syncStartupJsonSelectUI();
+	  }
+	
+	  const startupUrl = typeof getStartupJsonUrl === 'function' ? await getStartupJsonUrl() : '';
+	  if (startupUrl && typeof loadJsonFromUrl === 'function') {
 	    await loadJsonFromUrl(startupUrl, { silentIfMissing: true, silentToast: true });
 	  }
+	
+	  if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+	  if (typeof renderAccessoriesManage === 'function') renderAccessoriesManage();
+	  updateHeaderSummary();
+	  renderCatalog();
 	  renderSkillDictionary();
-      buildMonsterEntriesFromCustomOnly();
-      populateSelectOptions();
-      loadPartyFromStorage();
-      updateHeaderSummary();
-      renderCatalog();
-      renderSkillDictionary();
+	
+	  ['catalog-filter-keyword', 'catalog-filter-family', 'catalog-filter-rank', 'catalog-filter-size', 'catalog-filter-skill', 'catalog-filter-custom-only']
+	    .forEach(id => {
+	      const el = document.getElementById(id);
+	      if (el) el.addEventListener('input', renderCatalog);
+	      if (el) el.addEventListener('change', renderCatalog);
+	    });
+	
+	  document.getElementById('catalog-reset-filters-btn').addEventListener('click', () => {
+	    document.getElementById('catalog-filter-keyword').value = '';
+	    document.getElementById('catalog-filter-family').value = '';
+	    document.getElementById('catalog-filter-rank').value = '';
+	    document.getElementById('catalog-filter-size').value = '';
+	    document.getElementById('catalog-filter-skill').value = '';
+	    document.getElementById('catalog-filter-custom-only').checked = false;
+	    renderCatalog();
+	  });
+	
+	  document.getElementById('skill-dict-search').addEventListener('input', renderSkillDictionary);
+	  document.getElementById('skill-dict-clear-btn').addEventListener('click', () => {
+	    document.getElementById('skill-dict-search').value = '';
+	    renderSkillDictionary();
+	  });
+	});
 
-      ['catalog-filter-keyword', 'catalog-filter-family', 'catalog-filter-rank', 'catalog-filter-size', 'catalog-filter-skill', 'catalog-filter-custom-only']
-        .forEach(id => {
-          const el = document.getElementById(id);
-          if (el) el.addEventListener('input', renderCatalog);
-          if (el) el.addEventListener('change', renderCatalog);
-        });
-
-      document.getElementById('catalog-reset-filters-btn').addEventListener('click', () => {
-        document.getElementById('catalog-filter-keyword').value = '';
-        document.getElementById('catalog-filter-family').value = '';
-        document.getElementById('catalog-filter-rank').value = '';
-        document.getElementById('catalog-filter-size').value = '';
-        document.getElementById('catalog-filter-skill').value = '';
-        document.getElementById('catalog-filter-custom-only').checked = false;
-        renderCatalog();
-      });
-
-      document.getElementById('skill-dict-search').addEventListener('input', renderSkillDictionary);
-      document.getElementById('skill-dict-clear-btn').addEventListener('click', () => {
-        document.getElementById('skill-dict-search').value = '';
-        renderSkillDictionary();
-      });
-    });
-
+	  
 // 1. 3rd.html 内に埋め込む初期データ（必要な分を配列で定義）
 const EMBEDDED_INITIAL_MONSTERS = [
   // 例: { id: 'init-1', name: 'ワンワンダック', family: '魔獣系', rank: 'G', size: 'S', stats: { hp: 1370, mp: 320, atk: 590, def: 520, agi: 550, wis: 400 }, resists: { fire: 25, ice: 25, exp: 25, dark: -25, light: 50, slash: 0, breath: 0 }, res19: [25, 25, 0, 50, 25, 50, -25, 25, -25, 50, -25, 25, 25, 25, 0, 0, 50, 0, 0], traits: ['れんぞく×3', 'ラブリー', 'とうそうほんのう'], skills: [], breed: 'ももんじゃ×アニマルゾンビ', isCustom: false }
