@@ -14,11 +14,11 @@
 <body class="bg-slate-100 text-slate-900 min-h-screen">
   <div class="max-w-7xl mx-auto p-4 sm:p-6 space-y-6">
     <!-- ヘッダー -->
-    <header class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    <header class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
       <div>
         <h1 class="text-xl sm:text-2xl font-bold text-slate-900">モンスター管理・配合ステータス・スキルビルド・ダメージ計算ツール</h1>
         <p class="text-xs sm:text-sm text-slate-600 mt-1">
-          固定モンスターリストなしのカスタム運用版です。フォームまたはJSON一括追加でモンスターを登録でき、性格補正（全13種）・S/Lサイズ別耐性・特性・配合6枠・行動回数補正・スキル3枠＋アクセサリ最適ビルド計算・見比べ比較・ダメージ＆パーティ勝率計算に対応しています。
+          固定モンスターリストなしのカスタム運用版です。フォームまたはJSON一括追加でモンスター・特性・スキル・特技を登録でき、全種別まとめJSONのバックアップ／復元（同名・同サイズ上書き）にも対応しています。
         </p>
         <p id="header-data-summary" class="text-xs font-medium text-indigo-600 mt-1">データ読み込み中...</p>
       </div>
@@ -26,10 +26,29 @@
         <button type="button" id="open-add-monster-btn" onclick="openMonsterModal(null)" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition">
           ＋ モンスター追加
         </button>
-	<button type="button" id="export-monsters-json-btn" onclick="exportMonstersToJson()" class="px-3.5 py-2 text-sm font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
-          JSONエクスポート
+        <button type="button" id="export-monsters-json-btn" onclick="exportMonstersToJson()" class="px-3.5 py-2 text-sm font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition">
+          モンスターJSON出力
         </button>
+        <button type="button" id="export-all-bundle-btn" onclick="exportAllDataBundleJson()" class="px-3.5 py-2 text-sm font-semibold rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+          全種別まとめ出力
+        </button>
+        <label class="px-3.5 py-2 text-sm font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+          <span>まとめJSON復元</span>
+          <input id="import-bundle-file-input" type="file" accept=".json,application/json" class="hidden" onchange="onBundleFileSelected(event)" />
+        </label>
       </div>
+	　<div class="flex flex-wrap items-center gap-2 text-xs">
+		  <label for="startup-json-select" class="font-semibold text-slate-700">起動時JSON:</label>
+		  <select id="startup-json-select" onchange="onStartupJsonSourceChange(this.value)" class="px-2.5 py-2 border border-slate-300 rounded-lg bg-white text-slate-800">
+		    <option value="">自動読込なし</option>
+		    <option value="./dqm3rd_backup.json">./dqm3rd_backup.json（まとめJSON）</option>
+		    <option value="./monsters_for_3rd_import.json">./monsters_for_3rd_import.json</option>
+		    <option value="./monsters.json">./monsters.json</option>
+		  </select>
+		  <button type="button" onclick="loadSelectedStartupJsonNow()" class="px-3 py-2 font-semibold rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+		    今すぐ読込
+		  </button>
+	　</div>
     </header>
 
     <!-- メインタブ切り替え -->
@@ -38,7 +57,7 @@
         モンスター一覧
       </button>
       <button type="button" id="tab-btn-skills" onclick="switchMainTab('skills')" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:bg-slate-100">
-        スキル辞典
+        スキル・特性・特技管理
       </button>
       <button type="button" id="tab-btn-builder" onclick="switchMainTab('builder')" class="px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg text-slate-700 hover:bg-slate-100">
         配合ステータス・スキル逆算
@@ -73,7 +92,6 @@
           <select id="catalog-filter-rank" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
             <option value="">すべてのランク</option>
             <option value="X">Xランク</option>
-            <option value="SS">SSランク</option>
             <option value="S">Sランク</option>
             <option value="A">Aランク</option>
             <option value="B">Bランク</option>
@@ -131,16 +149,53 @@
       </section>
     </div>
 
-    <!-- 2. スキル辞典パネル -->
-    <section id="main-panel-skills" class="hidden space-y-4">
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-        <input id="skill-dict-search" type="text" placeholder="スキル名・特技名・ステータス補正（例: ギガブレイク、自動HP回復、攻撃力+）..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
-        <div class="flex items-center justify-between sm:justify-end gap-3 text-xs">
-          <span id="skill-dict-count" class="font-semibold text-slate-800">表示: 0件</span>
-          <button type="button" id="skill-dict-clear-btn" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700">クリア</button>
+    <!-- 2. スキル・特性・特技管理パネル -->
+    <section id="main-panel-skills" class="hidden space-y-6">
+      <!-- 検索＆種別追加・JSON操作バー -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center gap-3">
+          <input id="skill-dict-search" type="text" placeholder="スキル名・特性名・特技名・ステータス補正で検索..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
+          <div class="flex items-center justify-between sm:justify-end gap-3 text-xs">
+            <span id="skill-dict-count" class="font-semibold text-slate-800">表示: 0件</span>
+            <button type="button" id="skill-dict-clear-btn" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700">クリア</button>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100 text-xs">
+          <button type="button" onclick="openSkillModal(null)" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-semibold hover:bg-indigo-700">＋ スキル追加</button>
+          <button type="button" onclick="exportSkillsToJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">スキルJSON出力</button>
+
+          <button type="button" onclick="openTraitModal(null)" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">＋ 特性追加</button>
+          <button type="button" onclick="exportTraitsToJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">特性JSON出力</button>
+
+          <button type="button" onclick="openTokugiModal(null)" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">＋ 特技追加</button>
+          <button type="button" onclick="exportTokugisToJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">特技JSON出力</button>
         </div>
       </div>
-      <div id="skill-dict-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+
+      <!-- スキル一覧 -->
+      <div class="space-y-2">
+        <h3 class="text-sm font-bold text-slate-800 px-1">スキル一覧</h3>
+        <div id="skill-dict-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+      </div>
+
+      <!-- 特性・特技一覧 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="text-sm font-bold text-slate-900">特性一覧</h3>
+            <span id="trait-list-count" class="text-xs font-semibold text-slate-600">0件</span>
+          </div>
+          <div id="trait-manage-list" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="text-sm font-bold text-slate-900">特技一覧</h3>
+            <span id="tokugi-list-count" class="text-xs font-semibold text-slate-600">0件</span>
+          </div>
+          <div id="tokugi-manage-list" class="space-y-2 text-xs"></div>
+        </div>
+      </div>
     </section>
 
     <!-- 3. 配合ステータス・スキル逆算ビルダー -->
@@ -415,13 +470,13 @@
           <button type="button" id="cm-close-btn" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2">&times;</button>
         </div>
 
-        <!-- 入力モード切替（フォーム / JSON一括追加） -->
+        <!-- 入力モード切替（フォーム / JSON一括追加・まとめ復元） -->
         <div id="cm-mode-switch" class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs">
           <button type="button" id="cm-mode-tab-form" onclick="switchMonsterModalMode('form')" class="px-3 py-1.5 rounded-md font-semibold bg-white text-indigo-700 shadow-xs">
             フォーム入力
           </button>
           <button type="button" id="cm-mode-tab-json" onclick="switchMonsterModalMode('json')" class="px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:text-slate-900">
-            JSON一括追加
+            JSON一括追加・まとめ復元
           </button>
         </div>
 
@@ -451,7 +506,6 @@
               <label for="cm-rank" class="block text-xs font-semibold text-slate-700 mb-1">ランク</label>
               <select id="cm-rank" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
                 <option value="X">X</option>
-                <option value="SS">SS</option>
                 <option value="S">S</option>
                 <option value="A">A</option>
                 <option value="B">B</option>
@@ -512,61 +566,98 @@
             </div>
           </div>
 
-          <div class="border border-slate-200 rounded-xl p-3 bg-slate-50 space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="text-xs font-bold text-slate-700">サイズ別 特性・耐性設定</span>
-              <div class="inline-flex rounded-lg overflow-hidden border border-slate-300 bg-white">
-                <button type="button" id="cm-res-tab-S" onclick="loadModalResInputsForSize('S')" class="px-3 py-1 text-xs font-semibold bg-indigo-600 text-white">Sサイズ</button>
-                <button type="button" id="cm-res-tab-L" onclick="loadModalResInputsForSize('L')" class="px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100">Lサイズ</button>
-              </div>
-            </div>
-
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="cm-traits" class="block text-xs font-semibold text-slate-700 mb-1">特性（カンマ・読点区切り）</label>
-              <input id="cm-traits" type="text" placeholder="例: れんぞく×3, 自動HP回復" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white" />
+              <input id="cm-traits" type="text" placeholder="例: れんぞく×3, 自動HP回復" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
             </div>
-
             <div>
-              <label for="cm-skills" class="block text-xs font-semibold text-slate-700 mb-1">習得スキル（カンマ・読点区切り）</label>
-              <input id="cm-skills" type="text" placeholder="例: けんごうSP, 全体回復" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white" />
+              <label for="cm-skills" class="block text-xs font-semibold text-slate-700 mb-1">スキル（カンマ・読点区切り）</label>
+              <input id="cm-skills" type="text" placeholder="例: スラフォース, 火の心" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
             </div>
-
-            <div>
-              <label for="cm-breed" class="block text-xs font-semibold text-slate-700 mb-1">配合レシピ（任意）</label>
-              <input id="cm-breed" type="text" placeholder="例: 親A × 親B" class="w-full px-3 py-1.5 text-sm border border-slate-300 rounded-lg bg-white" />
-            </div>
-
-            <div id="cm-resists-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"></div>
           </div>
 
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
+          <div>
+            <label for="cm-breed" class="block text-xs font-semibold text-slate-700 mb-1">配合レシピ</label>
+            <input id="cm-breed" type="text" placeholder="例: スライム × スライム" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-700">サイズ別耐性設定</span>
+              <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs">
+                <button type="button" id="cm-res-tab-S" onclick="loadModalResInputsForSize('S')" class="px-3 py-1 rounded-md font-semibold bg-white text-indigo-700">Sサイズ</button>
+                <button type="button" id="cm-res-tab-L" onclick="loadModalResInputsForSize('L')" class="px-3 py-1 rounded-md font-semibold text-slate-700 hover:bg-slate-100">Lサイズ</button>
+              </div>
+            </div>
+            <div id="cm-resists-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
             <button type="button" id="cm-cancel-btn" class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">キャンセル</button>
-            <button type="submit" id="cm-submit-btn" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">保存する</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">保存する</button>
           </div>
         </form>
 
-        <!-- JSON一括追加側 -->
-        <div id="custom-monster-json-panel" class="hidden space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="font-semibold text-slate-700">JSON配列 `[...]` または単体オブジェクト `{...}` を貼り付け</span>
-            <div class="flex items-center gap-2">
-              <button type="button" onclick="insertSampleMonsterJson()" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700">サンプル挿入</button>
-              <button type="button" onclick="copySampleMonsterJson()" class="px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700">サンプルコピー</button>
-            </div>
-          </div>
+        <!-- JSON一括追加・全種別まとめ復元側 -->
+        <div id="cm-json-panel" class="hidden space-y-3">
+          <p class="text-xs text-slate-600">
+            モンスター配列／オブジェクトだけでなく、全種別まとめJSON（<code>{"monsters":[],"traits":[],"skills":[],"tokugis":[]}</code>）も貼り付けて一括追加・上書き復元できます。
+          </p>
           <textarea id="cm-json-input" rows="12" placeholder='[{"name":"サンプルスライム","family":"スライム系","rank":"S","size":"S","stats":{"hp":1200,"mp":350,"atk":500,"def":520,"agi":480,"wis":460},"traits":["自動HP回復"],"skills":["スラフォース"]}]' class="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
           <p id="cm-json-error" class="text-xs text-rose-600 hidden"></p>
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
             <button type="button" onclick="document.getElementById('custom-monster-dialog').close()" class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">キャンセル</button>
-            <button type="button" id="cm-json-import-btn" onclick="importMonstersFromJson()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">JSONから追加する</button>
+            <button type="button" id="cm-json-import-btn" onclick="importFromJsonModal()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">JSONから追加・復元する</button>
           </div>
         </div>
+      </div>
+    </dialog>
+
+    <!-- 特性・スキル・特技 追加／編集モーダル -->
+    <dialog id="entry-crud-dialog" class="rounded-xl p-0 backdrop:bg-slate-900/50 w-full max-w-xl shadow-xl border border-slate-200">
+      <div class="p-5 sm:p-6 space-y-4 bg-white max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+          <h2 id="ec-dialog-title" class="text-lg font-bold text-slate-900">項目追加</h2>
+          <button type="button" onclick="document.getElementById('entry-crud-dialog').close()" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2">&times;</button>
+        </div>
+
+        <form method="dialog" id="entry-crud-form" class="space-y-3 text-xs">
+          <input type="hidden" id="ec-kind" />
+          <input type="hidden" id="ec-edit-id" />
+
+          <div>
+            <label for="ec-name" class="block font-semibold text-slate-700 mb-1">名前</label>
+            <input id="ec-name" type="text" required class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+
+          <div id="ec-category-wrap" class="hidden">
+            <label for="ec-category" class="block font-semibold text-slate-700 mb-1">区分（特技）</label>
+            <input id="ec-category" type="text" placeholder="例: 斬撃、呪文、ブレス、回復、補助" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+          </div>
+
+          <div id="ec-skill-lineup-wrap" class="hidden">
+            <label for="ec-skill-lineup" class="block font-semibold text-slate-700 mb-1">スキル項目（1行につき「項目名_必要SP」）</label>
+            <textarea id="ec-skill-lineup" rows="7" placeholder="メラ_3&#10;ホイミ_10&#10;自動HP回復_100" class="w-full p-2.5 text-xs font-mono border border-slate-300 rounded-lg"></textarea>
+          </div>
+
+          <div id="ec-desc-wrap" class="hidden">
+            <label for="ec-description" class="block font-semibold text-slate-700 mb-1">説明・メモ</label>
+            <textarea id="ec-description" rows="3" placeholder="効果や補足メモを入力" class="w-full p-2.5 text-xs border border-slate-300 rounded-lg"></textarea>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
+            <button type="button" onclick="document.getElementById('entry-crud-dialog').close()" class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">キャンセル</button>
+            <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">保存する</button>
+          </div>
+        </form>
       </div>
     </dialog>
 
     <!-- 通知トースト -->
     <div id="toast-box" class="fixed bottom-4 right-4 z-50 hidden px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs sm:text-sm shadow-lg"></div>
   </div>
+
 
   <script>
     // 19種耐性定義
@@ -662,17 +753,7 @@
     });
 
     // アクセサリ候補
-    const ACCESSORIES = [
-      { name: 'ごうけつのうでわ (+HP20/攻40)', stats: { hp: 20, mp: 0, atk: 40, def: 0, agi: 0, wis: 0 }, res: {} },
-      { name: 'まもりのルビー (+HP20/守40)', stats: { hp: 20, mp: 0, atk: 0, def: 40, agi: 0, wis: 0 }, res: {} },
-      { name: 'ほしふるうでわ (+早40)', stats: { hp: 0, mp: 0, atk: 0, def: 0, agi: 40, wis: 0 }, res: {} },
-      { name: 'インテリめがね (+MP20/賢40)', stats: { hp: 0, mp: 20, atk: 0, def: 0, agi: 0, wis: 40 }, res: {} },
-      { name: 'いのちのゆびわ (+HP50)', stats: { hp: 50, mp: 0, atk: 0, def: 0, agi: 0, wis: 0 }, res: {} },
-      { name: 'ほのおのゆびわ (+炎25)', stats: { hp: 10, mp: 0, atk: 0, def: 10, agi: 0, wis: 0 }, res: { fire: 25 } },
-      { name: 'こおりのゆびわ (+氷25)', stats: { hp: 10, mp: 0, atk: 0, def: 10, agi: 0, wis: 0 }, res: { ice: 25 } },
-      { name: 'やみのゆびわ (+闇25)', stats: { hp: 10, mp: 0, atk: 0, def: 10, agi: 0, wis: 0 }, res: { dark: 25 } },
-      { name: 'ひかりのゆびわ (+光25)', stats: { hp: 10, mp: 0, atk: 0, def: 10, agi: 0, wis: 0 }, res: { light: 25 } }
-    ];
+    
 
     // 指定の性格補正リスト（HP / MP / 攻 / 守 / 速 / 賢）
     const PERSONALITIES = [
@@ -738,6 +819,123 @@
         breed: 'ドラゴン × ドラゴン'
       }
     ], null, 2);
+	
+
+
+
+	// 1. 埋め込み初期アクセサリ（既存の初期候補を入れつつ、JSON/追加で上書き・拡張可能）
+	const INITIAL_ACCESSORIES = [
+	  { id: 'init-acc-1', name: 'ごうけつのうでわ (+HP20/攻40)', stats: { hp: 20, mp: 0, atk: 40, def: 0, agi: 0, wis: 0 }, res: {} },
+	  { id: 'init-acc-2', name: 'まもりのルビー (+HP20/守40)', stats: { hp: 20, mp: 0, atk: 0, def: 40, agi: 0, wis: 0 }, res: {} },
+	  { id: 'init-acc-3', name: 'ほしふるうでわ (+素早60)', stats: { hp: 0, mp: 0, atk: 0, def: 0, agi: 60, wis: 0 }, res: {} },
+	  { id: 'init-acc-4', name: 'インテリハット (+MP30/賢40)', stats: { hp: 0, mp: 30, atk: 0, def: 0, agi: 0, wis: 40 }, res: {} },
+	  { id: 'init-acc-5', name: 'いのちのゆびわ (+HP60)', stats: { hp: 60, mp: 0, atk: 0, def: 0, agi: 0, wis: 0 }, res: {} }
+	];
+	
+	// ビルダー側で参照している ACCESSORIES を let にして動的に更新
+	let ACCESSORIES = [];
+	
+	function normalizeAccessoryStats(rawStats) {
+	  const s = rawStats || {};
+	  return {
+	    hp: Number(s.hp) || 0,
+	    mp: Number(s.mp) || 0,
+	    atk: Number(s.atk) || 0,
+	    def: Number(s.def) || 0,
+	    agi: Number(s.agi) || 0,
+	    wis: Number(s.wis) || 0
+	  };
+	}
+	
+	function normalizeAccessoryRes(rawRes) {
+	  const r = rawRes || {};
+	  const out = {};
+	  ['fire', 'ice', 'exp', 'dark', 'light', 'slash', 'breath'].forEach(k => {
+	    out[k] = Number(r[k]) || 0;
+	  });
+	  return out;
+	}
+	
+	function normalizeAccessoryFromJson(raw, index = 0) {
+	  const name = String(raw?.name || raw?.n || '').trim();
+	  if (!name) throw new Error(`${index + 1}件目のアクセサリ名が空です`);
+	  return {
+	    id: raw.id || `acc-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+	    name,
+	    stats: normalizeAccessoryStats(raw.stats || raw.st),
+	    res: normalizeAccessoryRes(raw.res || raw.resists),
+	    description: String(raw.description || raw.desc || '').trim(),
+	    isCustom: true
+	  };
+	}
+	
+	async function initAccessoriesList() {
+	  const deletedSet = await getDeletedEntryKeysSet();
+	  const savedCustom = await idbGet('custom_accessories', []);
+	
+	  const accMap = new Map();
+	  INITIAL_ACCESSORIES.forEach((a, idx) => {
+	    const k = normalizeEntryNameKey(a.name);
+	    if (k && !deletedSet.has(`acc:${k}`)) {
+	      accMap.set(k, {
+	        id: a.id || `init-acc-${idx}`,
+	        name: a.name,
+	        stats: normalizeAccessoryStats(a.stats),
+	        res: normalizeAccessoryRes(a.res),
+	        description: a.description || '',
+	        isCustom: false
+	      });
+	    }
+	  });
+	
+	  (Array.isArray(savedCustom) ? savedCustom : []).forEach(a => {
+	    const k = normalizeEntryNameKey(a.name);
+	    if (!k) return;
+	    deletedSet.delete(`acc:${k}`);
+	    const prev = accMap.get(k);
+	    accMap.set(k, {
+	      ...(prev || {}),
+	      ...a,
+	      stats: normalizeAccessoryStats(a.stats),
+	      res: normalizeAccessoryRes(a.res),
+	      id: prev?.id || a.id || `custom-acc-${k}`,
+	      isCustom: true
+	    });
+	  });
+	
+	  ACCESSORIES = Array.from(accMap.values());
+	}
+	
+	async function saveCustomAccessoriesToStorage() {
+	  const customs = ACCESSORIES.filter(a => a.isCustom);
+	  return await idbSet('custom_accessories', customs);
+	}
+	
+	async function deleteAccessoryEntry(id) {
+	  const target = ACCESSORIES.find(a => a.id === id);
+	  if (target) {
+	    await addDeletedEntryKey('acc', target.name);
+	  }
+	  ACCESSORIES = ACCESSORIES.filter(a => a.id !== id);
+	  await saveCustomAccessoriesToStorage();
+	  renderAccessoriesManage();
+	  if (typeof renderStatusBuilder === 'function') renderStatusBuilder();
+	  showToast('アクセサリを削除しました');
+	}
+	
+	function exportAccessoriesToJson() {
+	  const payload = ACCESSORIES.map(a => ({
+	    name: a.name,
+	    stats: { ...a.stats },
+	    res: { ...a.res },
+	    description: a.description || ''
+	  }));
+	  downloadJsonFile('dqm3rd_accessories.json', payload);
+	  showToast('アクセサリJSONを出力しました');
+	}
+
+		
+	  
 
     const STORAGE_KEY_CUSTOM = 'dqm_custom_monsters_nolist_v3';
     const STORAGE_KEY_PARTY = 'dqm_party_state_nolist_v3';
@@ -1711,6 +1909,16 @@
     }
 
     window.addEventListener('DOMContentLoaded', () => {
+      await initMonsterCatalog();
+	  populateSelectOptions();
+	  await loadPartyFromStorage();
+	  await syncStartupJsonSelectUI();
+	
+	  const startupUrl = await getStartupJsonUrl();
+	  if (startupUrl) {
+	    await loadJsonFromUrl(startupUrl, { silentIfMissing: true, silentToast: true });
+	  }
+	  renderSkillDictionary();
       buildMonsterEntriesFromCustomOnly();
       populateSelectOptions();
       loadPartyFromStorage();
@@ -1741,6 +1949,760 @@
         renderSkillDictionary();
       });
     });
+
+// 1. 3rd.html 内に埋め込む初期データ（必要な分を配列で定義）
+const EMBEDDED_INITIAL_MONSTERS = [
+  // 例: { id: 'init-1', name: 'ワンワンダック', family: '魔獣系', rank: 'G', size: 'S', stats: { hp: 1370, mp: 320, atk: 590, def: 520, agi: 550, wis: 400 }, resists: { fire: 25, ice: 25, exp: 25, dark: -25, light: 50, slash: 0, breath: 0 }, res19: [25, 25, 0, 50, 25, 50, -25, 25, -25, 50, -25, 25, 25, 25, 0, 0, 50, 0, 0], traits: ['れんぞく×3', 'ラブリー', 'とうそうほんのう'], skills: [], breed: 'ももんじゃ×アニマルゾンビ', isCustom: false }
+];
+
+// 外部JSONのパス（使わない場合は null または配列に）
+const EXTERNAL_MONSTER_JSON_URLS = [
+  './monsters_for_3rd_import.json'
+];
+
+async function fetchExternalMonsters() {
+  const loaded = [];
+  for (const url of EXTERNAL_MONSTER_JSON_URLS) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) continue;
+      const data = await res.json();
+      const list = Array.isArray(data) ? data : (Array.isArray(data?.monsters) ? data.monsters : []);
+      list.forEach((item, idx) => {
+        if (typeof normalizeMonsterFromJson === 'function') {
+          const norm = normalizeMonsterFromJson(item, idx);
+          loaded.push({ ...norm, id: item.id || `ext-${idx}-${norm.name}-${norm.size || 'S'}`, isCustom: false });
+        } else {
+          loaded.push({ ...item, isCustom: false });
+        }
+      });
+    } catch (e) {
+      // file:// 直開きやファイル未配置時は埋め込み＋localStorageのみで続行
+      console.info('外部JSONの読み込みをスキップしました:', url, e);
+    }
+  }
+  return loaded;
+}
+
+function loadCustomMonstersFromStorage() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM) || '[]');
+    return Array.isArray(saved) ? saved.map(item => ({ ...item, isCustom: true })) : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+async function initMonsterCatalog() {
+  const baseList = [
+    ...(typeof EMBEDDED_INITIAL_MONSTERS !== 'undefined' ? EMBEDDED_INITIAL_MONSTERS : []).map((m, idx) => ({
+      ...m,
+      id: m.id || `init-${idx}-${m.name}-${m.size || 'S'}`,
+      isCustom: false
+    })),
+    ...(typeof fetchExternalMonsters === 'function' ? await fetchExternalMonsters() : [])
+  ];
+
+  const savedCustom = await idbGet('custom_monsters', []);
+  const customList = Array.isArray(savedCustom)
+    ? savedCustom.map(item => ({ ...item, isCustom: true }))
+    : [];
+
+  const mergedMap = new Map();
+  baseList.forEach(m => mergedMap.set(m.id, m));
+  customList.forEach(m => mergedMap.set(m.id, m));
+
+  CATALOG_MONSTERS = Array.from(mergedMap.values());
+}
+
+async function saveCustomMonstersToStorage() {
+  const customs = CATALOG_MONSTERS.filter(m => m.isCustom);
+  return await idbSet('custom_monsters', customs);
+}
+
+async function loadPartyFromStorage() {
+  const saved = await idbGet('party_state', null);
+  if (saved && Array.isArray(saved.ally) && Array.isArray(saved.enemy)) {
+    const validIds = new Set(CATALOG_MONSTERS.map(m => m.id));
+    partyState = {
+      ally: saved.ally.filter(id => validIds.has(id)),
+      enemy: saved.enemy.filter(id => validIds.has(id))
+    };
+    return;
+  }
+  partyState = { ally: [], enemy: [] };
+}
+
+async function savePartyToStorage() {
+  return await idbSet('party_state', partyState);
+}	  
+	  
+	  
+
+	  
+const IDB_NAME = 'dqm_3rd_db_v3';
+const IDB_VERSION = 1;
+const STORE_META = 'meta'; // key-value ストア（custom_monsters, party_state を格納）
+
+function openDqmDb() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains(STORE_META)) {
+        db.createObjectStore(STORE_META, { keyPath: 'key' });
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbGet(key, fallbackValue = null) {
+  try {
+    const db = await openDqmDb();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_META, 'readonly');
+      const store = tx.objectStore(STORE_META);
+      const req = store.get(key);
+      req.onsuccess = () => resolve(req.result ? req.result.value : fallbackValue);
+      req.onerror = () => reject(req.error);
+    });
+  } catch (e) {
+    console.error('IndexedDB 読み込みエラー:', key, e);
+    return fallbackValue;
+  }
+}
+
+async function idbSet(key, value) {
+  try {
+    const db = await openDqmDb();
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE_META, 'readwrite');
+      const store = tx.objectStore(STORE_META);
+      const req = store.put({ key, value });
+      req.onsuccess = () => resolve();
+      req.onerror = () => reject(req.error);
+    });
+    return true;
+  } catch (e) {
+    console.error('IndexedDB 保存エラー:', key, e);
+    showToast('IndexedDBへの保存に失敗しました');
+    return false;
+  }
+}
+
+
+// --- 特性 ---
+function normalizeTraitFromJson(raw, index = 0) {
+  if (typeof raw === 'string') {
+    const name = raw.trim();
+    if (!name) throw new Error(`${index + 1}件目の特性名が空です`);
+    return { id: `trait-${Date.now()}-${index}`, name, description: '', isCustom: true };
+  }
+  const name = String(raw?.name || raw?.n || '').trim();
+  if (!name) throw new Error(`${index + 1}件目の特性名が空です`);
+  return {
+    id: raw.id || `trait-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    description: String(raw.description || raw.desc || '').trim(),
+    isCustom: true
+  };
+}
+
+// --- スキル ---
+function rebuildSkillDerivedFields(name, rawItems) {
+  const items = Array.isArray(rawItems)
+    ? rawItems.map(it => ({
+        name: String(it?.name || '').trim(),
+        sp: Number(it?.sp) || 0
+      })).filter(it => it.name)
+    : parseSkillLineup(String(rawItems || ''));
+
+  const stats = { hp: 0, mp: 0, atk: 0, def: 0, agi: 0, wis: 0 };
+  const tokugis = [];
+  const res = { fire: 0, ice: 0, exp: 0, dark: 0, light: 0, slash: 0, breath: 0 };
+
+  items.forEach(it => {
+    const m = it.name.match(/^(最大HP|最大MP|攻撃力|守備力|すばやさ|かしこさ)\+(\d+)$/);
+    if (m) {
+      const val = Number(m[2]);
+      if (m[1] === '最大HP') stats.hp += val;
+      else if (m[1] === '最大MP') stats.mp += val;
+      else if (m[1] === '攻撃力') stats.atk += val;
+      else if (m[1] === '守備力') stats.def += val;
+      else if (m[1] === 'すばやさ') stats.agi += val;
+      else if (m[1] === 'かしこさ') stats.wis += val;
+    } else {
+      tokugis.push(it.name);
+      if (it.name.includes('火ガード大')) res.fire += 50;
+      if (it.name.includes('氷結ガード大')) res.ice += 50;
+      if (it.name.includes('爆発ガード大')) res.exp += 50;
+      if (it.name.includes('闇ガード大')) res.dark += 50;
+      if (it.name.includes('光ガード大') || it.name.includes('電撃ガード大')) res.light += 50;
+    }
+  });
+
+  return { name, items, stats, tokugis, res };
+}
+
+function normalizeSkillFromJson(raw, index = 0) {
+  const name = String(raw?.name || raw?.n || '').trim();
+  if (!name) throw new Error(`${index + 1}件目のスキル名が空です`);
+  const rawLineup = raw.items ?? raw.lineup ?? raw.l ?? '';
+  const built = rebuildSkillDerivedFields(name, rawLineup);
+  return {
+    id: raw.id || `skill-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    ...built,
+    isCustom: true
+  };
+}
+
+// --- 特技 ---
+function normalizeTokugiFromJson(raw, index = 0) {
+  if (typeof raw === 'string') {
+    const name = raw.trim();
+    if (!name) throw new Error(`${index + 1}件目の特技名が空です`);
+    return { id: `tokugi-${Date.now()}-${index}`, name, category: '', description: '', isCustom: true };
+  }
+  const name = String(raw?.name || raw?.n || '').trim();
+  if (!name) throw new Error(`${index + 1}件目の特技名が空です`);
+  return {
+    id: raw.id || `tokugi-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    category: String(raw?.category || raw?.type || '').trim(),
+    description: String(raw?.description || raw?.desc || '').trim(),
+    isCustom: true
+  };
+}
+
+const INITIAL_TRAITS = [];
+const INITIAL_TOKUGIS = [];
+
+let TRAITS_LIST = [];
+let TOKUGI_LIST = [];
+
+function normalizeEntryNameKey(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+async function getDeletedEntryKeysSet() {
+  const arr = await idbGet('deleted_entry_keys', []);
+  return new Set(Array.isArray(arr) ? arr : []);
+}
+
+async function addDeletedEntryKey(typePrefix, name) {
+  const set = await getDeletedEntryKeysSet();
+  set.add(`${typePrefix}:${normalizeEntryNameKey(name)}`);
+  await idbSet('deleted_entry_keys', Array.from(set));
+}
+
+function extractAutoTokugis() {
+  const map = new Map();
+  (typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : []).forEach(sk => {
+    (sk.tokugis || []).forEach(tName => {
+      const name = String(tName || '').trim();
+      if (!name) return;
+      const key = normalizeEntryNameKey(name);
+      if (!map.has(key)) {
+        map.set(key, {
+          id: `auto-tokugi-${key}`,
+          name,
+          category: '',
+          description: `スキル「${sk.name}」から自動抽出`,
+          isCustom: false,
+          isAutoExtracted: true
+        });
+      }
+    });
+  });
+  return Array.from(map.values());
+}
+
+function extractAutoTraits() {
+  const map = new Map();
+  (typeof CATALOG_MONSTERS !== 'undefined' ? CATALOG_MONSTERS : []).forEach(m => {
+    (m.traits || []).forEach(trName => {
+      const name = String(trName || '').trim();
+      if (!name) return;
+      const key = normalizeEntryNameKey(name);
+      if (!map.has(key)) {
+        map.set(key, {
+          id: `auto-trait-${key}`,
+          name,
+          description: `モンスター「${m.name}」から自動抽出`,
+          isCustom: false,
+          isAutoExtracted: true
+        });
+      }
+    });
+  });
+  return Array.from(map.values());
+}
+
+async function rebuildTraitsAndTokugis() {
+  const deletedSet = await getDeletedEntryKeysSet();
+  const savedCustomTraits = await idbGet('custom_traits', []);
+  const savedCustomTokugis = await idbGet('custom_tokugis', []);
+
+  // 1. 特性: 初期空配列 + 自動抽出 + カスタム上書き（削除済み除外）
+  const traitMap = new Map();
+  INITIAL_TRAITS.forEach(t => {
+    const k = normalizeEntryNameKey(t.name);
+    if (k && !deletedSet.has(`trait:${k}`)) {
+      traitMap.set(k, { ...t, id: t.id || `init-trait-${k}`, isCustom: false });
+    }
+  });
+  extractAutoTraits().forEach(t => {
+    const k = normalizeEntryNameKey(t.name);
+    if (k && !deletedSet.has(`trait:${k}`) && !traitMap.has(k)) {
+      traitMap.set(k, t);
+    }
+  });
+  (Array.isArray(savedCustomTraits) ? savedCustomTraits : []).forEach(t => {
+    const k = normalizeEntryNameKey(t.name);
+    if (!k) return;
+    deletedSet.delete(`trait:${k}`);
+    const prev = traitMap.get(k);
+    traitMap.set(k, {
+      ...(prev || {}),
+      ...t,
+      id: prev?.id || t.id || `custom-trait-${k}`,
+      isCustom: true
+    });
+  });
+  TRAITS_LIST = Array.from(traitMap.values());
+
+  // 2. 特技: 初期空配列 + 自動抽出 + カスタム上書き（削除済み除外）
+  const tokugiMap = new Map();
+  INITIAL_TOKUGIS.forEach(tk => {
+    const k = normalizeEntryNameKey(tk.name);
+    if (k && !deletedSet.has(`tokugi:${k}`)) {
+      tokugiMap.set(k, { ...tk, id: tk.id || `init-tokugi-${k}`, isCustom: false });
+    }
+  });
+  extractAutoTokugis().forEach(tk => {
+    const k = normalizeEntryNameKey(tk.name);
+    if (k && !deletedSet.has(`tokugi:${k}`) && !tokugiMap.has(k)) {
+      tokugiMap.set(k, tk);
+    }
+  });
+  (Array.isArray(savedCustomTokugis) ? savedCustomTokugis : []).forEach(tk => {
+    const k = normalizeEntryNameKey(tk.name);
+    if (!k) return;
+    deletedSet.delete(`tokugi:${k}`);
+    const prev = tokugiMap.get(k);
+    tokugiMap.set(k, {
+      ...(prev || {}),
+      ...tk,
+      id: prev?.id || tk.id || `custom-tokugi-${k}`,
+      isCustom: true
+    });
+  });
+  TOKUGI_LIST = Array.from(tokugiMap.values());
+}
+
+async function saveCustomTraitsToStorage() {
+  const customs = TRAITS_LIST.filter(t => t.isCustom);
+  return await idbSet('custom_traits', customs);
+}
+
+async function saveCustomTokugisToStorage() {
+  const customs = TOKUGI_LIST.filter(tk => tk.isCustom);
+  return await idbSet('custom_tokugis', customs);
+}
+
+async function deleteTraitEntry(id) {
+  const target = TRAITS_LIST.find(t => t.id === id);
+  if (target) {
+    await addDeletedEntryKey('trait', target.name);
+  }
+  TRAITS_LIST = TRAITS_LIST.filter(t => t.id !== id);
+  await saveCustomTraitsToStorage();
+  renderTraitsAndTokugisManage();
+  showToast('特性を削除しました');
+}
+
+async function deleteTokugiEntry(id) {
+  const target = TOKUGI_LIST.find(tk => tk.id === id);
+  if (target) {
+    await addDeletedEntryKey('tokugi', target.name);
+  }
+  TOKUGI_LIST = TOKUGI_LIST.filter(tk => tk.id !== id);
+  await saveCustomTokugisToStorage();
+  renderTraitsAndTokugisManage();
+  showToast('特技を削除しました');
+}
+
+
+	  
+
+// --- 汎用 JSON エクスポート（Blob ダウンロード） ---
+function downloadJsonFile(filename, payload) {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function normalizeMatchKeyName(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function getMonsterMatchKey(m) {
+  return `${normalizeMatchKeyName(m.name)}__${String(m.size || 'S').toUpperCase()}`;
+}
+
+/**
+ * 既存リストに対して、インポートされた正規化済みエントリを同名（モンスターは同名＋同サイズ）で上書きマージする
+ */
+function upsertEntriesByKey(existingList, incomingList, keyFn) {
+  const result = Array.isArray(existingList) ? [...existingList] : [];
+  const keyToIndex = new Map();
+
+  result.forEach((item, idx) => {
+    keyToIndex.set(keyFn(item), idx);
+  });
+
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  for (const rawEntry of incomingList) {
+    const key = keyFn(rawEntry);
+    const existingIdx = keyToIndex.get(key);
+
+    if (existingIdx !== undefined) {
+      const prev = result[existingIdx];
+      result[existingIdx] = {
+        ...rawEntry,
+        id: prev.id, // 既存のIDを維持して参照切れを防ぐ
+        isCustom: true
+      };
+      updatedCount++;
+    } else {
+      const entry = {
+        ...rawEntry,
+        isCustom: true
+      };
+      result.unshift(entry);
+      // 先頭に追加したためインデックスをずらす
+      keyToIndex.clear();
+      result.forEach((item, idx) => keyToIndex.set(keyFn(item), idx));
+      addedCount++;
+    }
+  }
+
+  return { list: result, addedCount, updatedCount };
+}
+
+
+	  
+
+/**
+ * 全種別まとめJSONのエクスポート
+ */
+function normalizeMatchKeyName(name) {
+  return String(name || '').trim().toLowerCase();
+}
+
+function getMonsterMatchKey(m) {
+  return `${normalizeMatchKeyName(m.name)}__${String(m.size || 'S').toUpperCase()}`;
+}
+
+/**
+ * 既存リストに対して、インポートされた正規化済みエントリをキー一致で上書きマージする
+ */
+function upsertEntriesByKey(existingList, incomingList, keyFn) {
+  const result = Array.isArray(existingList) ? [...existingList] : [];
+  const keyToIndex = new Map();
+
+  result.forEach((item, idx) => {
+    keyToIndex.set(keyFn(item), idx);
+  });
+
+  let addedCount = 0;
+  let updatedCount = 0;
+
+  for (const rawEntry of incomingList) {
+    const key = keyFn(rawEntry);
+    if (!key) continue;
+
+    const existingIdx = keyToIndex.get(key);
+    if (existingIdx !== undefined) {
+      const prev = result[existingIdx];
+      result[existingIdx] = {
+        ...rawEntry,
+        id: prev.id, // 既存IDを維持して参照切れを防止
+        isCustom: true
+      };
+      updatedCount++;
+    } else {
+      result.unshift({
+        ...rawEntry,
+        isCustom: true
+      });
+      keyToIndex.clear();
+      result.forEach((item, idx) => keyToIndex.set(keyFn(item), idx));
+      addedCount++;
+    }
+  }
+
+  return { list: result, addedCount, updatedCount };
+}
+
+/**
+ * 全種別まとめJSONのエクスポート（monsters / traits / skills / tokugis / accessories）
+ */
+function exportAllDataBundleJson() {
+  const payload = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    monsters: (typeof CATALOG_MONSTERS !== 'undefined' ? CATALOG_MONSTERS : []).map(m => ({
+      id: m.id,
+      name: m.name,
+      family: m.family,
+      rank: m.rank,
+      size: m.size,
+      stats: { ...(m.stats || {}) },
+      resists: { ...(m.resists || {}) },
+      res19: Array.isArray(m.res19) ? [...m.res19] : undefined,
+      traits: [...(m.traits || [])],
+      skills: [...(m.skills || [])],
+      breed: m.breed || ''
+    })),
+    traits: (typeof TRAITS_LIST !== 'undefined' ? TRAITS_LIST : []).map(t => ({
+      id: t.id,
+      name: t.name,
+      description: t.description || ''
+    })),
+    skills: (typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : []).map(s => ({
+      id: s.id,
+      name: s.name,
+      items: (s.items || []).map(it => ({ name: it.name, sp: Number(it.sp) || 0 }))
+    })),
+    tokugis: (typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : []).map(tk => ({
+      id: tk.id,
+      name: tk.name,
+      category: tk.category || '',
+      description: tk.description || ''
+    })),
+    accessories: (typeof ACCESSORIES !== 'undefined' ? ACCESSORIES : []).map(a => ({
+      id: a.id,
+      name: a.name,
+      stats: { ...(a.stats || {}) },
+      res: { ...(a.res || {}) },
+      description: a.description || ''
+    }))
+  };
+
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadJsonFile(`dqm3rd_backup_${stamp}.json`, payload);
+  showToast('全種別まとめJSONをエクスポートしました');
+}
+
+/**
+ * 配列または単体オブジェクトから種別を推定する（まとめJSON以外の入力向け）
+ */
+function detectSingleKindItems(items) {
+  const first = items[0];
+  if (!first || typeof first !== 'object') return { kind: 'traits', items };
+
+  if ('stats' in first || 'resists' in first || 'family' in first || 'rank' in first) {
+    return { kind: 'monsters', items };
+  }
+  if ('items' in first || 'lineup' in first || ('l' in first && typeof first.l === 'string')) {
+    return { kind: 'skills', items };
+  }
+  if ('res' in first || ('stats' in first && !('family' in first) && !('rank' in first))) {
+    return { kind: 'accessories', items };
+  }
+  if ('category' in first || 'type' in first) {
+    return { kind: 'tokugis', items };
+  }
+  return { kind: 'traits', items };
+}
+
+/**
+ * 全種別まとめJSON（または単一種別の配列/オブジェクトJSON）からの一括復元・同名上書き
+ */
+async function importBundleFromJsonText(jsonText, { silentToast = false } = {}) {
+  const parsed = JSON.parse(jsonText);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('JSONの形式が不正です');
+  }
+
+  const isBundle = !Array.isArray(parsed) && (
+    'monsters' in parsed ||
+    'traits' in parsed ||
+    'skills' in parsed ||
+    'tokugis' in parsed ||
+    'accessories' in parsed
+  );
+
+  let rawMonsters = [];
+  let rawTraits = [];
+  let rawSkills = [];
+  let rawTokugis = [];
+  let rawAccessories = [];
+
+  if (isBundle) {
+    rawMonsters = Array.isArray(parsed.monsters) ? parsed.monsters : [];
+    rawTraits = Array.isArray(parsed.traits) ? parsed.traits : [];
+    rawSkills = Array.isArray(parsed.skills) ? parsed.skills : [];
+    rawTokugis = Array.isArray(parsed.tokugis) ? parsed.tokugis : [];
+    rawAccessories = Array.isArray(parsed.accessories) ? parsed.accessories : [];
+  } else {
+    const arr = Array.isArray(parsed) ? parsed : [parsed];
+    if (arr.length === 0) throw new Error('インポート対象のデータが空です');
+    const detected = detectSingleKindItems(arr);
+    if (detected.kind === 'monsters') rawMonsters = detected.items;
+    else if (detected.kind === 'skills') rawSkills = detected.items;
+    else if (detected.kind === 'accessories') rawAccessories = detected.items;
+    else if (detected.kind === 'tokugis') rawTokugis = detected.items;
+    else rawTraits = detected.items;
+  }
+
+  const summary = [];
+
+  if (rawMonsters.length > 0 && typeof normalizeMonsterFromJson === 'function') {
+    const normalized = rawMonsters.map((item, i) => normalizeMonsterFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(
+      typeof CATALOG_MONSTERS !== 'undefined' ? CATALOG_MONSTERS : [],
+      normalized,
+      getMonsterMatchKey
+    );
+    CATALOG_MONSTERS = list;
+    if (typeof saveCustomMonstersToStorage === 'function') await saveCustomMonstersToStorage();
+    summary.push(`モンスター: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (rawTraits.length > 0 && typeof normalizeTraitFromJson === 'function') {
+    const normalized = rawTraits.map((item, i) => normalizeTraitFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(
+      typeof TRAITS_LIST !== 'undefined' ? TRAITS_LIST : [],
+      normalized,
+      x => normalizeMatchKeyName(x.name)
+    );
+    TRAITS_LIST = list;
+    if (typeof saveCustomTraitsToStorage === 'function') await saveCustomTraitsToStorage();
+    summary.push(`特性: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (rawSkills.length > 0 && typeof normalizeSkillFromJson === 'function') {
+    const normalized = rawSkills.map((item, i) => normalizeSkillFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(
+      typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : [],
+      normalized,
+      x => normalizeMatchKeyName(x.name)
+    );
+    SKILL_TREES = list;
+    if (typeof saveCustomSkillsToStorage === 'function') await saveCustomSkillsToStorage();
+    summary.push(`スキル: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (rawTokugis.length > 0 && typeof normalizeTokugiFromJson === 'function') {
+    const normalized = rawTokugis.map((item, i) => normalizeTokugiFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(
+      typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : [],
+      normalized,
+      x => normalizeMatchKeyName(x.name)
+    );
+    TOKUGI_LIST = list;
+    if (typeof saveCustomTokugisToStorage === 'function') await saveCustomTokugisToStorage();
+    summary.push(`特技: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (rawAccessories.length > 0 && typeof normalizeAccessoryFromJson === 'function') {
+    const normalized = rawAccessories.map((item, i) => normalizeAccessoryFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(
+      typeof ACCESSORIES !== 'undefined' ? ACCESSORIES : [],
+      normalized,
+      x => normalizeMatchKeyName(x.name)
+    );
+    ACCESSORIES = list;
+    if (typeof saveCustomAccessoriesToStorage === 'function') await saveCustomAccessoriesToStorage();
+    summary.push(`アクセサリ: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (summary.length === 0) {
+    throw new Error('インポート対象のデータが見つかりませんでした');
+  }
+
+  if (typeof populateSelectOptions === 'function') populateSelectOptions();
+  if (typeof renderCatalog === 'function') renderCatalog();
+  if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+  if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+  if (typeof renderAccessoriesManage === 'function') renderAccessoriesManage();
+  if (typeof renderStatusBuilder === 'function') renderStatusBuilder();
+  if (typeof updateHeaderSummary === 'function') updateHeaderSummary();
+
+  if (!silentToast && typeof showToast === 'function') {
+    showToast(`復元完了（${summary.join('、')}）`);
+  }
+}
+
+/**
+ * 全種別まとめJSON（または配列/単体JSON）からの一括復元・上書きインポート
+ */
+async function importBundleFromJsonText(jsonText) {
+  const parsed = JSON.parse(jsonText);
+  const isBundle = parsed && !Array.isArray(parsed) && typeof parsed === 'object' &&
+    ('monsters' in parsed || 'traits' in parsed || 'skills' in parsed || 'tokugis' in parsed);
+
+  const rawMonsters = isBundle ? (parsed.monsters || []) : [];
+  const rawTraits   = isBundle ? (parsed.traits || [])   : [];
+  const rawSkills   = isBundle ? (parsed.skills || [])   : [];
+  const rawTokugis  = isBundle ? (parsed.tokugis || [])  : [];
+
+  const summary = [];
+
+  if (Array.isArray(rawMonsters) && rawMonsters.length > 0 && typeof normalizeMonsterFromJson === 'function') {
+    const normalized = rawMonsters.map((item, i) => normalizeMonsterFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(CATALOG_MONSTERS, normalized, getMonsterMatchKey);
+    CATALOG_MONSTERS = list;
+    await saveCustomMonstersToStorage();
+    summary.push(`モンスター: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (Array.isArray(rawTraits) && rawTraits.length > 0 && typeof TRAITS_LIST !== 'undefined') {
+    const normalized = rawTraits.map((item, i) => normalizeTraitFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(TRAITS_LIST, normalized, x => normalizeMatchKeyName(x.name));
+    TRAITS_LIST = list;
+    if (typeof saveCustomTraitsToStorage === 'function') await saveCustomTraitsToStorage();
+    summary.push(`特性: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (Array.isArray(rawSkills) && rawSkills.length > 0 && typeof SKILL_TREES !== 'undefined') {
+    const normalized = rawSkills.map((item, i) => normalizeSkillFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(SKILL_TREES, normalized, x => normalizeMatchKeyName(x.name));
+    SKILL_TREES = list;
+    if (typeof saveCustomSkillsToStorage === 'function') await saveCustomSkillsToStorage();
+    summary.push(`スキル: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (Array.isArray(rawTokugis) && rawTokugis.length > 0 && typeof TOKUGI_LIST !== 'undefined') {
+    const normalized = rawTokugis.map((item, i) => normalizeTokugiFromJson(item, i));
+    const { list, addedCount, updatedCount } = upsertEntriesByKey(TOKUGI_LIST, normalized, x => normalizeMatchKeyName(x.name));
+    TOKUGI_LIST = list;
+    if (typeof saveCustomTokugisToStorage === 'function') await saveCustomTokugisToStorage();
+    summary.push(`特技: 追加${addedCount} / 上書き${updatedCount}`);
+  }
+
+  if (summary.length === 0) {
+    throw new Error('インポート対象のデータが見つかりませんでした');
+  }
+
+  if (typeof populateSelectOptions === 'function') populateSelectOptions();
+  if (typeof renderCatalog === 'function') renderCatalog();
+  if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+  if (typeof updateHeaderSummary === 'function') updateHeaderSummary();
+
+  showToast(`復元完了（${summary.join('、')}）`);
+}
+	  
 function exportMonstersToJson() {
       if (!Array.isArray(CATALOG_MONSTERS) || CATALOG_MONSTERS.length === 0) {
         showToast('エクスポートするモンスターがありません');
@@ -1773,6 +2735,97 @@ function exportMonstersToJson() {
 
       showToast(`${exportData.length}件のモンスターをJSONでエクスポートしました`);
     }
+
+
+const STARTUP_JSON_META_KEY = 'startup_json_url';
+
+async function getStartupJsonUrl() {
+  const saved = await idbGet(STARTUP_JSON_META_KEY, null);
+  if (saved !== null && saved !== undefined) return String(saved);
+  // 未設定時のデフォルト（必要なければ '' にしてください）
+  return './dqm3rd_backup.json';
+}
+
+async function syncStartupJsonSelectUI() {
+  const sel = document.getElementById('startup-json-select');
+  if (!sel) return;
+  const currentUrl = await getStartupJsonUrl();
+  if (currentUrl && ![...sel.options].some(o => o.value === currentUrl)) {
+    const opt = document.createElement('option');
+    opt.value = currentUrl;
+    opt.textContent = currentUrl;
+    sel.appendChild(opt);
+  }
+  sel.value = currentUrl;
+}
+
+async function onStartupJsonSourceChange(url) {
+  await idbSet(STARTUP_JSON_META_KEY, url || '');
+  showToast(url ? `起動時JSONを「${url}」に設定しました` : '起動時JSONの自動読込をオフにしました');
+}
+
+async function loadJsonFromUrl(url, { silentIfMissing = true, silentToast = false } = {}) {
+  if (!url) return false;
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) {
+      if (!silentIfMissing) showToast(`JSONの取得に失敗しました（HTTP ${res.status}）`);
+      return false;
+    }
+    const text = await res.text();
+    if (!text.trim()) {
+      if (!silentIfMissing) showToast('JSONファイルが空です');
+      return false;
+    }
+    await importBundleFromJsonText(text, { silentToast });
+    return true;
+  } catch (e) {
+    if (!silentIfMissing) showToast(`JSON読み込みエラー: ${e.message || e}`);
+    return false;
+  }
+}
+
+async function loadSelectedStartupJsonNow() {
+  const url = document.getElementById('startup-json-select')?.value || '';
+  if (!url) {
+    showToast('起動時JSONが選択されていません');
+    return;
+  }
+  await idbSet(STARTUP_JSON_META_KEY, url);
+  const ok = await loadJsonFromUrl(url, { silentIfMissing: false, silentToast: false });
+  if (!ok) {
+    showToast(`「${url}」を読み込めませんでした`);
+  }
+}
+// ファイル選択と同時に即時インポート
+async function onBundleFileSelected(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    await importBundleFromJsonText(text);
+  } catch (err) {
+    showToast(`JSON読み込みエラー: ${err.message || err}`);
+  } finally {
+    event.target.value = ''; // 同じファイルを連続で選び直せるようにリセット
+  }
+}
+
+// テキストエリア（#cm-json-input）に貼り付けた直後に自動反映したい場合
+document.getElementById('cm-json-input')?.addEventListener('paste', () => {
+  setTimeout(async () => {
+    const ta = document.getElementById('cm-json-input');
+    const text = (ta?.value || '').trim();
+    if (!text) return;
+    try {
+      await importBundleFromJsonText(text);
+      document.getElementById('custom-monster-dialog')?.close();
+    } catch (e) {
+      // 途中まで貼り付けられた場合などはエラー表示に委ねる
+    }
+  }, 0);
+});	  
+	  
   </script>
 </body>
 </html>
