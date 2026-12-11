@@ -1914,6 +1914,7 @@
     }
 
    window.addEventListener('DOMContentLoaded', async () => {
+	  // 1. データ初期化（モンスター・アクセサリ・特性・特技・パーティ・起動時JSON設定）
 	  if (typeof initMonsterCatalog === 'function') {
 	    await initMonsterCatalog();
 	  }
@@ -1924,7 +1925,9 @@
 	    await rebuildTraitsAndTokugis();
 	  }
 	
-	  populateSelectOptions();
+	  if (typeof populateSelectOptions === 'function') {
+	    populateSelectOptions();
+	  }
 	
 	  if (typeof loadPartyFromStorage === 'function') {
 	    await loadPartyFromStorage();
@@ -1933,42 +1936,200 @@
 	    await syncStartupJsonSelectUI();
 	  }
 	
+	  // 2. 起動時JSONの自動読み込み（http/https環境や同一オリジン配置時に反映）
 	  const startupUrl = typeof getStartupJsonUrl === 'function' ? await getStartupJsonUrl() : '';
 	  if (startupUrl && typeof loadJsonFromUrl === 'function') {
 	    await loadJsonFromUrl(startupUrl, { silentIfMissing: true, silentToast: true });
+	    if (typeof rebuildTraitsAndTokugis === 'function') {
+	      await rebuildTraitsAndTokugis();
+	    }
+	    if (typeof populateSelectOptions === 'function') {
+	      populateSelectOptions();
+	    }
 	  }
 	
+	  // 3. 初期画面の描画
+	  if (typeof updateHeaderSummary === 'function') updateHeaderSummary();
+	  if (typeof renderCatalog === 'function') renderCatalog();
+	  if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
 	  if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
 	  if (typeof renderAccessoriesManage === 'function') renderAccessoriesManage();
-	  updateHeaderSummary();
-	  renderCatalog();
-	  renderSkillDictionary();
+	  if (typeof renderStatusBuilder === 'function') renderStatusBuilder();
+	  if (typeof renderCompare === 'function') renderCompare();
+	  if (typeof renderDamageCalculator === 'function') renderDamageCalculator();
+	  if (typeof renderPartySimulation === 'function') renderPartySimulation();
 	
+	  // 4. モンスター一覧の絞り込みイベント
 	  ['catalog-filter-keyword', 'catalog-filter-family', 'catalog-filter-rank', 'catalog-filter-size', 'catalog-filter-skill', 'catalog-filter-custom-only']
 	    .forEach(id => {
 	      const el = document.getElementById(id);
-	      if (el) el.addEventListener('input', renderCatalog);
-	      if (el) el.addEventListener('change', renderCatalog);
+	      if (!el) return;
+	      el.addEventListener('input', () => {
+	        if (typeof renderCatalog === 'function') renderCatalog();
+	      });
+	      el.addEventListener('change', () => {
+	        if (typeof renderCatalog === 'function') renderCatalog();
+	      });
 	    });
 	
-	  document.getElementById('catalog-reset-filters-btn').addEventListener('click', () => {
-	    document.getElementById('catalog-filter-keyword').value = '';
-	    document.getElementById('catalog-filter-family').value = '';
-	    document.getElementById('catalog-filter-rank').value = '';
-	    document.getElementById('catalog-filter-size').value = '';
-	    document.getElementById('catalog-filter-skill').value = '';
-	    document.getElementById('catalog-filter-custom-only').checked = false;
-	    renderCatalog();
-	  });
+	  const resetFiltersBtn = document.getElementById('catalog-reset-filters-btn');
+	  if (resetFiltersBtn) {
+	    resetFiltersBtn.addEventListener('click', () => {
+	      const setVal = (id, val) => {
+	        const el = document.getElementById(id);
+	        if (el) el.value = val;
+	      };
+	      setVal('catalog-filter-keyword', '');
+	      setVal('catalog-filter-family', '');
+	      setVal('catalog-filter-rank', '');
+	      setVal('catalog-filter-size', '');
+	      setVal('catalog-filter-skill', '');
+	      const customOnlyEl = document.getElementById('catalog-filter-custom-only');
+	      if (customOnlyEl) customOnlyEl.checked = false;
+	      if (typeof renderCatalog === 'function') renderCatalog();
+	    });
+	  }
 	
-	  document.getElementById('skill-dict-search').addEventListener('input', renderSkillDictionary);
-	  document.getElementById('skill-dict-clear-btn').addEventListener('click', () => {
-	    document.getElementById('skill-dict-search').value = '';
-	    renderSkillDictionary();
-	  });
+	  // 5. スキル辞典の検索・クリアイベント
+	  const skillSearchEl = document.getElementById('skill-dict-search');
+	  if (skillSearchEl) {
+	    skillSearchEl.addEventListener('input', () => {
+	      if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+	      if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+	      if (typeof renderAccessoriesManage === 'function') renderAccessoriesManage();
+	    });
+	  }
+	
+	  const skillClearBtn = document.getElementById('skill-dict-clear-btn');
+	  if (skillClearBtn) {
+	    skillClearBtn.addEventListener('click', () => {
+	      if (skillSearchEl) skillSearchEl.value = '';
+	      if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+	      if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+	      if (typeof renderAccessoriesManage === 'function') renderAccessoriesManage();
+	    });
+	  }
+	
+	  // 6. モンスター追加・編集モーダルの開閉とフォーム送信
+	  const cmCloseBtn = document.getElementById('cm-close-btn');
+	  if (cmCloseBtn) {
+	    cmCloseBtn.addEventListener('click', () => {
+	      document.getElementById('custom-monster-dialog')?.close();
+	    });
+	  }
+	
+	  const cmCancelBtn = document.getElementById('cm-cancel-btn');
+	  if (cmCancelBtn) {
+	    cmCancelBtn.addEventListener('click', () => {
+	      document.getElementById('custom-monster-dialog')?.close();
+	    });
+	  }
+	
+	  const customMonsterForm = document.getElementById('custom-monster-form');
+	  if (customMonsterForm && typeof handleCustomMonsterFormSubmit === 'function') {
+	    customMonsterForm.addEventListener('submit', async (e) => {
+	      e.preventDefault();
+	      await handleCustomMonsterFormSubmit(e);
+	    });
+	  }
+	
+	  // 7. 特性・スキル・特技（＋アクセサリ）追加・編集モーダルのフォーム送信
+	  const entryCrudForm = document.getElementById('entry-crud-form');
+	  if (entryCrudForm) {
+	    entryCrudForm.addEventListener('submit', async (e) => {
+	      e.preventDefault();
+	      const kind = document.getElementById('ec-kind')?.value || (typeof editingEntryKind !== 'undefined' ? editingEntryKind : 'skill');
+	      const editId = document.getElementById('ec-edit-id')?.value || (typeof editingEntryId !== 'undefined' ? editingEntryId : '');
+	      const name = (document.getElementById('ec-name')?.value || '').trim();
+	      if (!name) return;
+	
+	      if (kind === 'skill' && typeof SKILL_TREES !== 'undefined') {
+	        const rawLineup = document.getElementById('ec-skill-lineup')?.value || '';
+	        const items = rawLineup
+	          .split(/\r?\n/)
+	          .map(l => l.trim())
+	          .filter(Boolean)
+	          .map(l => {
+	            const [n, sp] = l.split('_');
+	            return { name: String(n || '').trim(), sp: Number(sp) || 0 };
+	          })
+	          .filter(x => x.name);
+	
+	        const normalized = typeof normalizeSkillFromJson === 'function'
+	          ? normalizeSkillFromJson({ id: editId || undefined, name, items })
+	          : { id: editId || `skill-${Date.now()}`, name, items, isCustom: true };
+	
+	        const { list } = typeof upsertEntriesByKey === 'function'
+	          ? upsertEntriesByKey(SKILL_TREES, [normalized], x => normalizeMatchKeyName(x.name))
+	          : { list: SKILL_TREES };
+	        SKILL_TREES = list;
+	        if (typeof saveCustomSkillsToStorage === 'function') await saveCustomSkillsToStorage();
+	        if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+	      } else if (kind === 'trait' && typeof TRAITS_LIST !== 'undefined') {
+	        const description = (document.getElementById('ec-description')?.value || '').trim();
+	        const normalized = typeof normalizeTraitFromJson === 'function'
+	          ? normalizeTraitFromJson({ id: editId || undefined, name, description })
+	          : { id: editId || `trait-${Date.now()}`, name, description, isCustom: true };
+	
+	        const { list } = typeof upsertEntriesByKey === 'function'
+	          ? upsertEntriesByKey(TRAITS_LIST, [normalized], x => normalizeMatchKeyName(x.name))
+	          : { list: TRAITS_LIST };
+	        TRAITS_LIST = list;
+	        if (typeof saveCustomTraitsToStorage === 'function') await saveCustomTraitsToStorage();
+	      } else if (kind === 'tokugi' && typeof TOKUGI_LIST !== 'undefined') {
+	        const category = (document.getElementById('ec-category')?.value || '').trim();
+	        const description = (document.getElementById('ec-description')?.value || '').trim();
+	        const normalized = typeof normalizeTokugiFromJson === 'function'
+	          ? normalizeTokugiFromJson({ id: editId || undefined, name, category, description })
+	          : { id: editId || `tokugi-${Date.now()}`, name, category, description, isCustom: true };
+	
+	        const { list } = typeof upsertEntriesByKey === 'function'
+	          ? upsertEntriesByKey(TOKUGI_LIST, [normalized], x => normalizeMatchKeyName(x.name))
+	          : { list: TOKUGI_LIST };
+	        TOKUGI_LIST = list;
+	        if (typeof saveCustomTokugisToStorage === 'function') await saveCustomTokugisToStorage();
+	      } else if (kind === 'accessory' && typeof ACCESSORIES !== 'undefined') {
+	        const description = (document.getElementById('ec-description')?.value || '').trim();
+	        const stats = {
+	          hp: Number(document.getElementById('ec-acc-hp')?.value) || 0,
+	          mp: Number(document.getElementById('ec-acc-mp')?.value) || 0,
+	          atk: Number(document.getElementById('ec-acc-atk')?.value) || 0,
+	          def: Number(document.getElementById('ec-acc-def')?.value) || 0,
+	          agi: Number(document.getElementById('ec-acc-agi')?.value) || 0,
+	          wis: Number(document.getElementById('ec-acc-wis')?.value) || 0
+	        };
+	        const res = {
+	          fire: Number(document.getElementById('ec-acc-fire')?.value) || 0,
+	          ice: Number(document.getElementById('ec-acc-ice')?.value) || 0,
+	          exp: Number(document.getElementById('ec-acc-exp')?.value) || 0,
+	          dark: Number(document.getElementById('ec-acc-dark')?.value) || 0,
+	          light: Number(document.getElementById('ec-acc-light')?.value) || 0,
+	          slash: Number(document.getElementById('ec-acc-slash')?.value) || 0,
+	          breath: Number(document.getElementById('ec-acc-breath')?.value) || 0
+	        };
+	        const normalized = typeof normalizeAccessoryFromJson === 'function'
+	          ? normalizeAccessoryFromJson({ id: editId || undefined, name, stats, res, description })
+	          : { id: editId || `acc-${Date.now()}`, name, stats, res, description, isCustom: true };
+	
+	        const { list } = typeof upsertEntriesByKey === 'function'
+	          ? upsertEntriesByKey(ACCESSORIES, [normalized], x => normalizeMatchKeyName(x.name))
+	          : { list: ACCESSORIES };
+	        ACCESSORIES = list;
+	        if (typeof saveCustomAccessoriesToStorage === 'function') await saveCustomAccessoriesToStorage();
+	      }
+	
+	      if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+	      if (typeof renderAccessoriesManage === 'function') renderAccessoriesManage();
+	      if (typeof populateSelectOptions === 'function') populateSelectOptions();
+	      if (typeof renderStatusBuilder === 'function') renderStatusBuilder();
+	      if (typeof updateHeaderSummary === 'function') updateHeaderSummary();
+	      if (typeof showToast === 'function') showToast('保存しました');
+	      document.getElementById('entry-crud-dialog')?.close();
+	    });
+	  }
 	});
-
-	  
+	
+		  
 // 1. 3rd.html 内に埋め込む初期データ（必要な分を配列で定義）
 const EMBEDDED_INITIAL_MONSTERS = [
   // 例: { id: 'init-1', name: 'ワンワンダック', family: '魔獣系', rank: 'G', size: 'S', stats: { hp: 1370, mp: 320, atk: 590, def: 520, agi: 550, wis: 400 }, resists: { fire: 25, ice: 25, exp: 25, dark: -25, light: 50, slash: 0, breath: 0 }, res19: [25, 25, 0, 50, 25, 50, -25, 25, -25, 50, -25, 25, 25, 25, 0, 0, 50, 0, 0], traits: ['れんぞく×3', 'ラブリー', 'とうそうほんのう'], skills: [], breed: 'ももんじゃ×アニマルゾンビ', isCustom: false }
