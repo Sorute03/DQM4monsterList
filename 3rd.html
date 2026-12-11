@@ -2844,6 +2844,39 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
     }
   }, 0);
 });	  
+
+	async function importFromJsonModal() {
+      const ta = document.getElementById('cm-json-input');
+      const errEl = document.getElementById('cm-json-error');
+      const dialog = document.getElementById('custom-monster-dialog');
+
+      if (errEl) {
+        errEl.textContent = '';
+        errEl.classList.add('hidden');
+      }
+
+      const text = (ta?.value || '').trim();
+      if (!text) {
+        if (errEl) {
+          errEl.textContent = 'JSONを入力してください。';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      try {
+        await importBundleFromJsonText(text);
+        if (dialog?.open) dialog.close();
+      } catch (err) {
+        const msg = err?.message || String(err);
+        if (errEl) {
+          errEl.textContent = `JSONの読み込みに失敗しました: ${msg}`;
+          errEl.classList.remove('hidden');
+        } else if (typeof showToast === 'function') {
+          showToast(`JSON読み込みエラー: ${msg}`);
+        }
+      }
+    }
 	  
   </script>
 </body>
