@@ -3431,7 +3431,35 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
       downloadJsonFile('dqm3rd_skills.json', list);
       if (typeof showToast === 'function') showToast('スキルJSONを出力しました');
     }
-	  
+
+
+
+		 // 耐性 + 超系統キラー倍率
+	const resInfo = DQMCalcEngine.resolveMultiElementResistance([50], {
+	  guardDelta: 25,
+	  breakDelta: 25,
+	  allGuardBreak: true,
+	  superKillerHit: true
+	});
+	const totalMult = resInfo.multiplier * (resInfo.superKillerHit ? 3 : 1);
+	
+	// 攻撃ダメージ範囲
+	const dmg = DQMCalcEngine.calcAttackDamageRange(tokugi, {
+	  atk: 500,
+	  atkStage: 2,
+	  def: 300,
+	  defStage: 0,
+	  wis: 400,
+	  agi: 400,
+	  level: 50,
+	  totalMultiplier: totalMult
+	});
+	
+	// 回復呪文（回復のコツあり）
+	const heal = DQMCalcEngine.calcHealOrRevive(tokugi, {
+	  wis: 200,
+	  hasHealKotsu: true
+	}); 
   </script>
 </body>
 </html>
