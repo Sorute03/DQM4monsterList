@@ -1641,24 +1641,29 @@
       `;
     }
 
-    function switchMonsterModalMode(mode) {
+   function switchMonsterModalMode(mode) {
       const formEl = document.getElementById('custom-monster-form');
-      const jsonPanel = document.getElementById('custom-monster-json-panel');
+      const jsonPanel =
+        document.getElementById('custom-monster-json-panel') ||
+        document.getElementById('cm-json-panel');
       const tabForm = document.getElementById('cm-mode-tab-form');
       const tabJson = document.getElementById('cm-mode-tab-json');
       const errEl = document.getElementById('cm-json-error');
       if (errEl) errEl.classList.add('hidden');
 
-      if (mode === 'json') {
-        formEl.classList.add('hidden');
-        jsonPanel.classList.remove('hidden');
-        tabJson.className = 'px-3 py-1.5 rounded-md font-semibold bg-white text-indigo-700 shadow-xs';
-        tabForm.className = 'px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:text-slate-900';
-      } else {
-        formEl.classList.remove('hidden');
-        jsonPanel.classList.add('hidden');
-        tabForm.className = 'px-3 py-1.5 rounded-md font-semibold bg-white text-indigo-700 shadow-xs';
-        tabJson.className = 'px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:text-slate-900';
+      const isJson = mode === 'json';
+      if (formEl) formEl.classList.toggle('hidden', isJson);
+      if (jsonPanel) jsonPanel.classList.toggle('hidden', !isJson);
+
+      if (tabJson) {
+        tabJson.className = isJson
+          ? 'px-3 py-1.5 rounded-md font-semibold bg-white text-indigo-700 shadow-xs'
+          : 'px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:text-slate-900';
+      }
+      if (tabForm) {
+        tabForm.className = !isJson
+          ? 'px-3 py-1.5 rounded-md font-semibold bg-white text-indigo-700 shadow-xs'
+          : 'px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:text-slate-900';
       }
     }
 
