@@ -3434,6 +3434,9 @@ function exportSkillsToJson() {
 /**
  * DQM 計算エンジン（攻撃ダメージ・回復・蘇生・耐性・状態異常・毒）
  */
+/**
+ * DQM 計算エンジン（攻撃ダメージ・回復・蘇生・耐性・状態異常・毒）
+ */
 const DQMCalcEngine = (() => {
   const STAGE_ATK_MULT = {
     '-2': 0.5,
@@ -3456,12 +3459,6 @@ const DQMCalcEngine = (() => {
     '混乱', '眠り', 'マヒ', '休み', '毒', '即死'
   ]);
 
-  /**
-   * 能力強化・低下（-2 〜 +2段階）を反映
-   * - 攻撃力: x0.5 〜 x1.5
-   * - 守備力: x0.2 〜 x1.8（+1で+8、+2で+16）
-   * - すばやさ・かしこさ: x0.2 〜 x1.8
-   */
   function applyStatStage(baseValue, stage = 0, statKey = 'atk') {
     const s = Math.max(-2, Math.min(2, Number(stage) || 0));
     const v = Number(baseValue) || 0;
@@ -3479,40 +3476,6 @@ const DQMCalcEngine = (() => {
     return v * (STAGE_OTHER_MULT[String(s)] ?? 1);
   }
 
-  // ...（他のメソッドもこの中に続く）...
-})();
-
-// テスト／呼び出し例は DQMCalcEngine の定義後に置く（または関数内で呼ぶ）
-function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1 }) {
-  const resInfo = DQMCalcEngine.resolveMultiElementResistance([50], {
-    guardDelta: 25,
-    breakDelta: 25,
-    allGuardBreak: true,
-    superKillerHit: true
-  });
-  const totalMult = resInfo.multiplier * (resInfo.superKillerHit ? 3 : 1);
-
-  const dmg = DQMCalcEngine.calcAttackDamageRange(sampleTokugi, {
-    atk: 500,
-    atkStage: 2,
-    def: 300,
-    defStage: 0,
-    wis: 400,
-    agi: 400,
-    level: 50,
-    totalMultiplier: totalMult
-  });
-
-  const heal = DQMCalcEngine.calcHealOrRevive(
-    { kind: '回復', mpCost: 3, wisMin: 50, wisMax: 299, baseMin: 30, baseMax: 70 },
-    { wis: 200, hasHealKotsu: true }
-  );
-
-  return { dmg, heal };
-}
-  /**
-   * 耐性値のクランプ（-100 〜 200、特殊値255は100扱い）
-   */
   function clampResistance(value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return 0;
@@ -3520,9 +3483,6 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     return Math.max(-100, Math.min(200, n));
   }
 
-  /**
-   * ガード・ブレイク・全ガードブレイク・超系統キラー等を反映した耐性値
-   */
   function calcEffectiveResistance(baseRes, opts = {}) {
     let r = clampResistance(baseRes);
 
@@ -3544,17 +3504,11 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     return r;
   }
 
-  /**
-   * 耐性値からダメージ倍率を算出: (100 - 耐性値) / 100
-   */
   function getResistanceMultiplier(resValue) {
     const r = clampResistance(resValue);
     return (100 - r) / 100;
   }
 
-  /**
-   * 複数属性の耐性から最も低い耐性値を採用し、倍率を返す
-   */
   function resolveMultiElementResistance(resList, opts = {}) {
     const arr = Array.isArray(resList) && resList.length > 0 ? resList : [resList ?? 0];
     const effectiveValues = arr.map(v => calcEffectiveResistance(v, opts));
@@ -3566,9 +3520,6 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     };
   }
 
-  /**
-   * Lサイズ状態異常耐性補正（混乱・眠り・マヒ・休み・毒・即死に +50）
-   */
   function getStatusResistanceWithSize(baseRes, size = 'S', ailment = '', { displayCap100 = false } = {}) {
     let r = clampResistance(baseRes);
     const isL = String(size).toUpperCase() === 'L';
@@ -3581,19 +3532,11 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     return r;
   }
 
-  /**
-   * 状態異常の最終成功率（%）: 基本成功率 * ((100 - 相手耐性値) / 100)
-   */
   function calcAilmentSuccessRate(baseSuccessPct, targetRes) {
     const basePct = Math.max(0, Number(baseSuccessPct) || 0);
     return basePct * getResistanceMultiplier(targetRes);
   }
 
-  /**
-   * 毒・猛毒ダメージ（ラウンド終了時）
-   * - 毒: 最大HPの 6.25%
-   * - 猛毒: 最大HPの 12.5%
-   */
   function calcPoisonDamage(maxHp, kind = 'poison') {
     const hp = Math.max(0, Number(maxHp) || 0);
     const isSevere = kind === 'venom' || kind === 'deadly_poison' || kind === '猛毒';
@@ -3601,18 +3544,12 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     return Math.floor(hp * rate);
   }
 
-  /**
-   * 会心率の基本目安（%）: 戦闘中のすばやさ / 250 * 特性倍率
-   */
   function calcCriticalRatePct(battleAgi, traitMult = 1) {
     const agi = Math.max(0, Number(battleAgi) || 0);
     const mult = Math.max(0, Number(traitMult) || 1);
     return (agi / 250) * mult;
   }
 
-  /**
-   * 線形補間（下限〜上限にクランプした入力値から、最小〜最大値を算出）
-   */
   function calcLinearRangeValue(val, inMin, inMax, outMin, outMax) {
     const minIn = Number(inMin ?? 0);
     const maxIn = Number(inMax ?? 0);
@@ -3625,9 +3562,6 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     return minOut + ratio * (maxOut - minOut);
   }
 
-  /**
-   * 特技の1ヒットあたり基準値（乱数・最終倍率前）
-   */
   function calcSingleHitBase(tokugi = {}, ctx = {}) {
     const atk = applyStatStage(ctx.atk, ctx.atkStage, 'atk');
     const def = applyStatStage(ctx.def, ctx.defStage, 'def');
@@ -3686,7 +3620,6 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
       return Number(tokugi.baseMin ?? tokugi.baseConst) || 0;
     }
 
-    // 物理・斬撃・通常攻撃
     const rawBase = tokugi.ignoreDefense
       ? (atk / 2)
       : (atk / 2) - (def / 4);
@@ -3694,10 +3627,6 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     return Math.max(0, rawBase) * mult;
   }
 
-  /**
-   * 攻撃ダメージ範囲の算出（1ヒット最小〜最大、合計最小〜最大）
-   * ※ sampleRatio を 0 にすると最小乱数、1 にすると最大乱数、未指定で実乱数
-   */
   function calcAttackDamageRange(tokugi = {}, ctx = {}) {
     const hitsMin = Math.max(1, Number(tokugi.hitsMin) || 1);
     const hitsMax = Math.max(hitsMin, Number(tokugi.hitsMax) || hitsMin);
@@ -3734,112 +3663,110 @@ function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1
     };
   }
 
-	  /**
-	   * 回復呪文・回復技・蘇生の算出
-	   */
-	  function calcHealOrRevive(tokugi = {}, ctx = {}) {
-	    const wis = applyStatStage(ctx.wis, ctx.wisStage, 'wis');
-	    const level = Math.max(1, Number(ctx.level) || 1);
-	    const targetMaxHp = Math.max(1, Number(ctx.targetMaxHp) || 500);
-	
-	    const hasHealKotsu = Boolean(ctx.hasHealKotsu);
-	    const kotsuMult = hasHealKotsu ? 1.25 : 1.0;
-	    const coOpMult = ctx.isCoOpAdjusted ? (0.6 * (Number(ctx.coOpScaleMult) || 1)) : 1.0;
-	    const extraMult = Number(ctx.extraMult) || 1.0;
-	    const totalMult = kotsuMult * coOpMult * extraMult;
-	
-	    const rawMp = Math.max(0, Number(tokugi.mpCost) || 0);
-	    const mpCost = hasHealKotsu ? Math.floor(rawMp * 0.5) : rawMp;
-	
-	    const mode = tokugi.calcMode || (tokugi.kind === '蘇生' ? 'revive' : 'heal_spell');
-	
-	    if (mode === 'revive') {
-	      const rate = Math.min(1, Math.max(0, Number(tokugi.reviveRate ?? (tokugi.name === 'ザオリク' ? 1 : 0.6))));
-	      const minPct = Number(tokugi.reviveHpMinPct ?? 10);
-	      const maxPct = Number(tokugi.reviveHpMaxPct ?? 50);
-	      return {
-	        mode: 'revive',
-	        mpCost,
-	        reviveRatePct: Math.round(rate * 100),
-	        reviveHpMin: Math.floor(targetMaxHp * (minPct / 100)),
-	        reviveHpMax: Math.floor(targetMaxHp * (maxPct / 100)),
-	        reviveHpRangeLabel: `${minPct}〜${maxPct}%`
-	      };
-	    }
-	
-	    if (mode === 'heal_level') {
-	      const mult = Number(tokugi.levelMult) || 2;
-	      const singleHeal = Math.floor((level * mult) * totalMult);
-	      const hitsMin = Math.max(1, Number(tokugi.hitsMin) || 1);
-	      const hitsMax = Math.max(hitsMin, Number(tokugi.hitsMax) || hitsMin);
-	      return {
-	        mode: 'heal_level',
-	        mpCost,
-	        singleHeal,
-	        hitsMin,
-	        hitsMax,
-	        totalMin: singleHeal * hitsMin,
-	        totalMax: singleHeal * hitsMax
-	      };
-	    }
-	
-	    if (mode === 'heal_range') {
-	      const minH = Number(tokugi.baseMin ?? 300);
-	      const maxH = Number(tokugi.baseMax ?? 400);
-	      return {
-	        mode: 'heal_range',
-	        mpCost,
-	        healMin: Math.floor(minH * totalMult),
-	        healMax: Math.floor(maxH * totalMult)
-	      };
-	    }
-	
-	    if (mode === 'heal_fixed') {
-	      const fixedH = Number(tokugi.baseMin ?? 0);
-	      const val = Math.floor(fixedH * totalMult);
-	      return {
-	        mode: 'heal_fixed',
-	        mpCost,
-	        healMin: val,
-	        healMax: val
-	      };
-	    }
-	
-	    // 標準の回復呪文
-	    const baseHeal = calcLinearRangeValue(
-	      wis,
-	      tokugi.wisMin ?? 50,
-	      tokugi.wisMax ?? 299,
-	      tokugi.baseMin ?? 30,
-	      tokugi.baseMax ?? 70
-	    );
-	    const adjusted = baseHeal * totalMult;
-	    return {
-	      mode: 'heal_spell',
-	      mpCost,
-	      baseHeal: Number(baseHeal.toFixed(2)),
-	      adjustedHeal: Number(adjusted.toFixed(2)),
-	      flooredHeal: Math.floor(adjusted)
-	    };
-	  }
-	
-	  return {
-	    applyStatStage,
-	    clampResistance,
-	    calcEffectiveResistance,
-	    getResistanceMultiplier,
-	    resolveMultiElementResistance,
-	    getStatusResistanceWithSize,
-	    calcAilmentSuccessRate,
-	    calcPoisonDamage,
-	    calcCriticalRatePct,
-	    calcLinearRangeValue,
-	    calcSingleHitBase,
-	    calcAttackDamageRange,
-	    calcHealOrRevive
-	  };
-	})();  
+  /**
+   * 回復呪文・回復技・蘇生の算出
+   */
+  function calcHealOrRevive(tokugi = {}, ctx = {}) {
+    const wis = applyStatStage(ctx.wis, ctx.wisStage, 'wis');
+    const level = Math.max(1, Number(ctx.level) || 1);
+    const targetMaxHp = Math.max(1, Number(ctx.targetMaxHp) || 500);
 
+    const hasHealKotsu = Boolean(ctx.hasHealKotsu);
+    const kotsuMult = hasHealKotsu ? 1.25 : 1.0;
+    const coOpMult = ctx.isCoOpAdjusted ? (0.6 * (Number(ctx.coOpScaleMult) || 1)) : 1.0;
+    const extraMult = Number(ctx.extraMult) || 1.0;
+    const totalMult = kotsuMult * coOpMult * extraMult;
+
+    const rawMp = Math.max(0, Number(tokugi.mpCost) || 0);
+    const mpCost = hasHealKotsu ? Math.floor(rawMp * 0.5) : rawMp;
+
+    const mode = tokugi.calcMode || (tokugi.kind === '蘇生' ? 'revive' : 'heal_spell');
+
+    if (mode === 'revive') {
+      const rate = Math.min(1, Math.max(0, Number(tokugi.reviveRate ?? (tokugi.name === 'ザオリク' ? 1 : 0.6))));
+      const minPct = Number(tokugi.reviveHpMinPct ?? 10);
+      const maxPct = Number(tokugi.reviveHpMaxPct ?? 50);
+      return {
+        mode: 'revive',
+        mpCost,
+        reviveRatePct: Math.round(rate * 100),
+        reviveHpMin: Math.floor(targetMaxHp * (minPct / 100)),
+        reviveHpMax: Math.floor(targetMaxHp * (maxPct / 100)),
+        reviveHpRangeLabel: `${minPct}〜${maxPct}%`
+      };
+    }
+
+    if (mode === 'heal_level') {
+      const mult = Number(tokugi.levelMult) || 2;
+      const singleHeal = Math.floor((level * mult) * totalMult);
+      const hitsMin = Math.max(1, Number(tokugi.hitsMin) || 1);
+      const hitsMax = Math.max(hitsMin, Number(tokugi.hitsMax) || hitsMin);
+      return {
+        mode: 'heal_level',
+        mpCost,
+        singleHeal,
+        hitsMin,
+        hitsMax,
+        totalMin: singleHeal * hitsMin,
+        totalMax: singleHeal * hitsMax
+      };
+    }
+
+    if (mode === 'heal_range') {
+      const minH = Number(tokugi.baseMin ?? 300);
+      const maxH = Number(tokugi.baseMax ?? 400);
+      return {
+        mode: 'heal_range',
+        mpCost,
+        healMin: Math.floor(minH * totalMult),
+        healMax: Math.floor(maxH * totalMult)
+      };
+    }
+
+    if (mode === 'heal_fixed') {
+      const fixedH = Number(tokugi.baseMin ?? 0);
+      const val = Math.floor(fixedH * totalMult);
+      return {
+        mode: 'heal_fixed',
+        mpCost,
+        healMin: val,
+        healMax: val
+      };
+    }
+
+    const baseHeal = calcLinearRangeValue(
+      wis,
+      tokugi.wisMin ?? 50,
+      tokugi.wisMax ?? 299,
+      tokugi.baseMin ?? 30,
+      tokugi.baseMax ?? 70
+    );
+    const adjusted = baseHeal * totalMult;
+    return {
+      mode: 'heal_spell',
+      mpCost,
+      baseHeal: Number(baseHeal.toFixed(2)),
+      adjustedHeal: Number(adjusted.toFixed(2)),
+      flooredHeal: Math.floor(adjusted)
+    };
+  }
+
+  return {
+    applyStatStage,
+    clampResistance,
+    calcEffectiveResistance,
+    getResistanceMultiplier,
+    resolveMultiElementResistance,
+    getStatusResistanceWithSize,
+    calcAilmentSuccessRate,
+    calcPoisonDamage,
+    calcCriticalRatePct,
+    calcLinearRangeValue,
+    calcSingleHitBase,
+    calcAttackDamageRange,
+    calcHealOrRevive
+  };
+})();
 
 	  
   </script>
