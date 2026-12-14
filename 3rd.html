@@ -3412,57 +3412,26 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
       downloadJsonFile('dqm3rd_traits.json', list);
       if (typeof showToast === 'function') showToast('特性JSONを出力しました');
     }
+function exportTokugisToJson() {
+  const list = (typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : []).map(tk => ({
+    name: tk.name,
+    category: tk.category || '',
+    description: tk.description || ''
+  }));
+  downloadJsonFile('dqm3rd_tokugis.json', list);
+  if (typeof showToast === 'function') showToast('特技JSONを出力しました');
+}
 
-    function exportTokugisToJson() {
-      const list = (typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : []).map(tk => ({
-        name: tk.name,
-        category: tk.category || '',
-        description: tk.description || ''
-      }));
-      downloadJsonFile('dqm3rd_tokugis.json', list);
-      if (typeof showToast === 'function') showToast('特技JSONを出力しました');
-    }
+function exportSkillsToJson() {
+  const list = (typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : []).map(s => ({
+    name: s.name,
+    items: (s.items || []).map(it => ({ name: it.name, sp: Number(it.sp) || 0 }))
+  }));
+  downloadJsonFile('dqm3rd_skills.json', list);
+  if (typeof showToast === 'function') showToast('スキルJSONを出力しました');
+}
 
-    function exportSkillsToJson() {
-      const list = (typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : []).map(s => ({
-        name: s.name,
-        items: (s.items || []).map(it => ({ name: it.name, sp: Number(it.sp) || 0 }))
-      }));
-      downloadJsonFile('dqm3rd_skills.json', list);
-      if (typeof showToast === 'function') showToast('スキルJSONを出力しました');
-    }
-
-
-
-		 // 耐性 + 超系統キラー倍率
-	const resInfo = DQMCalcEngine.resolveMultiElementResistance([50], {
-	  guardDelta: 25,
-	  breakDelta: 25,
-	  allGuardBreak: true,
-	  superKillerHit: true
-	});
-	const totalMult = resInfo.multiplier * (resInfo.superKillerHit ? 3 : 1);
-	
-	// 攻撃ダメージ範囲
-	const dmg = DQMCalcEngine.calcAttackDamageRange(tokugi, {
-	  atk: 500,
-	  atkStage: 2,
-	  def: 300,
-	  defStage: 0,
-	  wis: 400,
-	  agi: 400,
-	  level: 50,
-	  totalMultiplier: totalMult
-	});
-	
-	// 回復呪文（回復のコツあり）
-	const heal = DQMCalcEngine.calcHealOrRevive(tokugi, {
-	  wis: 200,
-	  hasHealKotsu: true
-	}); 
-
-
-	/**
+/**
  * DQM 計算エンジン（攻撃ダメージ・回復・蘇生・耐性・状態異常・毒）
  */
 const DQMCalcEngine = (() => {
@@ -3510,6 +3479,37 @@ const DQMCalcEngine = (() => {
     return v * (STAGE_OTHER_MULT[String(s)] ?? 1);
   }
 
+  // ...（他のメソッドもこの中に続く）...
+})();
+
+// テスト／呼び出し例は DQMCalcEngine の定義後に置く（または関数内で呼ぶ）
+function runSampleCalc(sampleTokugi = { kind: '攻撃', mpCost: 0, multiplier: 1 }) {
+  const resInfo = DQMCalcEngine.resolveMultiElementResistance([50], {
+    guardDelta: 25,
+    breakDelta: 25,
+    allGuardBreak: true,
+    superKillerHit: true
+  });
+  const totalMult = resInfo.multiplier * (resInfo.superKillerHit ? 3 : 1);
+
+  const dmg = DQMCalcEngine.calcAttackDamageRange(sampleTokugi, {
+    atk: 500,
+    atkStage: 2,
+    def: 300,
+    defStage: 0,
+    wis: 400,
+    agi: 400,
+    level: 50,
+    totalMultiplier: totalMult
+  });
+
+  const heal = DQMCalcEngine.calcHealOrRevive(
+    { kind: '回復', mpCost: 3, wisMin: 50, wisMax: 299, baseMin: 30, baseMax: 70 },
+    { wis: 200, hasHealKotsu: true }
+  );
+
+  return { dmg, heal };
+}
   /**
    * 耐性値のクランプ（-100 〜 200、特殊値255は100扱い）
    */
