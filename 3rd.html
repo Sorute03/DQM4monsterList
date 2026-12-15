@@ -9633,23 +9633,7 @@
 	  };
 	}
 	
-	// --- 特技 ---
-	function normalizeTokugiFromJson(raw, index = 0) {
-	  if (typeof raw === 'string') {
-	    const name = raw.trim();
-	    if (!name) throw new Error(`${index + 1}件目の特技名が空です`);
-	    return { id: `tokugi-${Date.now()}-${index}`, name, category: '', description: '', isCustom: true };
-	  }
-	  const name = String(raw?.name || raw?.n || '').trim();
-	  if (!name) throw new Error(`${index + 1}件目の特技名が空です`);
-	  return {
-	    id: raw.id || `tokugi-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
-	    name,
-	    category: String(raw?.category || raw?.type || '').trim(),
-	    description: String(raw?.description || raw?.desc || '').trim(),
-	    isCustom: true
-	  };
-	}
+	
 
 
 
@@ -9685,25 +9669,41 @@
       });
 
       TRAITS_LIST = INITIAL_TRAITS.map(t => ({ ...t }));
-      TOKUGIS_LIST = Array.from(tokugiMap.values());
+      TOKUGI_LIST = Array.from(tokugiMap.values());
     }
 
     // 特性一覧の描画（#trait-manage-list がある場合）
+    // 特性一覧の描画（{ n, e } と { name, description } の両方に対応）
     function renderTraitsManage() {
       const el = document.getElementById('trait-manage-list');
       if (!el) return;
-      const countEl = document.getElementById('trait-list-count');
-      if (countEl) countEl.textContent = `${TRAITS_LIST.length}件`;
 
-      el.innerHTML = TRAITS_LIST.map(t => `
-        <div class="flex items-center justify-between gap-2 p-2 rounded border border-slate-200 bg-white text-xs">
-          <div>
-            <div class="font-bold text-slate-900">${t.name}</div>
-            <div class="text-slate-600">${t.description || ''}</div>
+      const list = Array.isArray(TRAITS_LIST)
+        ? TRAITS_LIST
+        : (typeof INITIAL_TRAITS !== 'undefined' ? INITIAL_TRAITS : []);
+
+      const countEl = document.getElementById('trait-list-count');
+      if (countEl) countEl.textContent = `${list.length}件`;
+
+      if (list.length === 0) {
+        el.innerHTML = '<div class="py-4 text-center text-slate-400 text-xs">特性データがありません</div>';
+        return;
+      }
+
+      el.innerHTML = list.map((t, idx) => {
+        const traitName = t.name ?? t.n ?? '';
+        const traitDesc = t.description ?? t.e ?? '';
+        const traitId = t.id ?? `trait-${idx}`;
+        return `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-white text-xs">
+            <div class="space-y-0.5 min-w-0">
+              <div class="font-bold text-slate-900">${traitName}</div>
+              <div class="text-slate-600 break-words">${traitDesc}</div>
+            </div>
+            <button type="button" onclick="removeTraitItem('${traitId}')" class="shrink-0 px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50">削除</button>
           </div>
-          <button type="button" onclick="removeTraitItem('${t.id}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 hover:bg-rose-50">削除</button>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     // 特技一覧の描画（#tokugi-manage-list がある場合）
@@ -9711,9 +9711,9 @@
       const el = document.getElementById('tokugi-manage-list');
       if (!el) return;
       const countEl = document.getElementById('tokugi-list-count');
-      if (countEl) countEl.textContent = `${TOKUGIS_LIST.length}件`;
+      if (countEl) countEl.textContent = `${TOKUGI_LIST.length}件`;
 
-      el.innerHTML = TOKUGIS_LIST.map(tk => `
+      el.innerHTML = TOKUGI_LIST.map(tk => `
         <div class="flex items-center justify-between gap-2 p-2 rounded border border-slate-200 bg-white text-xs">
           <div>
             <div class="font-bold text-slate-900">${tk.name} <span class="text-[11px] font-normal text-slate-500">[${tk.kind} / ${tk.element} / MP:${tk.mp}]</span></div>
@@ -9735,7 +9735,7 @@
     function addTokugiItem(name, opts = {}) {
       const trimmed = String(name || '').trim();
       if (!trimmed) return;
-      TOKUGIS_LIST.unshift({
+      TOKUGI_LIST.unshift({
         id: `tk-${Date.now()}`,
         name: trimmed,
         kind: opts.kind || '特技',
@@ -9754,7 +9754,7 @@ function removeTraitItem(id) {
 }
 
 function removeTokugiItem(id) {
-　TOKUGIS_LIST = TOKUGIS_LIST.filter(t => t.id !== id);
+　TOKUGI_LIST = TOKUGI_LIST.filter(t => t.id !== id);
 　renderTokugisManage();
 }
 	  
@@ -10312,6 +10312,71 @@ function exportMonstersToJson() {
       showToast(`${exportData.length}件のモンスターをJSONでエクスポートしました`);
     }
 
+function normalizeTokugiFromJson(raw, index = 0) {
+  if (typeof raw === 'string') {
+    const name = raw.trim();
+    if (!name) throw new Error(`${index + 1}件目: 特技名が空です`);
+    return {
+      id: `tokugi-${Date.now()}-${index}`,
+      name,
+      kind: '攻撃',
+      element: '無属性',
+      mpCost: 0,
+      scalingStat: '攻撃力',
+      target: '敵1体',
+      description: '',
+      category: '攻撃',
+      isCustom: true
+    };
+  }
+
+  const name = String(raw?.name || raw?.n || '').trim();
+  if (!name) throw new Error(`${index + 1}件目: 特技名が空です`);
+
+  const kind = String(raw.kind || raw.category || raw.type || '攻撃').trim();
+  const element = String(raw.element || raw.attr || '無属性').trim();
+  const mpCost = Number.isFinite(Number(raw.mpCost ?? raw.mp))
+    ? Math.max(0, Number(raw.mpCost ?? raw.mp))
+    : 0;
+  const scalingStat = String(raw.scalingStat || raw.stat || raw.influence || '攻撃力').trim();
+  const target = String(raw.target || '敵1体').trim();
+  const description = String(raw.description || raw.effect || raw.desc || raw.e || '').trim();
+
+  return {
+    id: raw.id || `tokugi-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
+    name,
+    kind,
+    element,
+    mpCost,
+    scalingStat,
+    target,
+    description,
+    category: kind,
+    isCustom: true
+  };
+}
+
+function exportTokugisToJson() {
+  const src = Array.isArray(typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : null)
+    ? TOKUGI_LIST
+    : (Array.isArray(typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : null) ? TOKUGI_LIST : []);
+
+  const list = src.map(tk => ({
+    name: tk.name,
+    kind: tk.kind || tk.category || '攻撃',
+    element: tk.element || '無属性',
+    mpCost: Number(tk.mpCost ?? tk.mp) || 0,
+    scalingStat: tk.scalingStat || '攻撃力',
+    target: tk.target || '敵1体',
+    description: tk.description || ''
+  }));
+
+  downloadJsonFile('dqm3rd_tokugis.json', list);
+  if (typeof showToast === 'function') showToast('特技JSONを出力しました');
+}
+
+
+	  
 
 const STARTUP_JSON_META_KEY = 'startup_json_url';
 
@@ -10536,47 +10601,7 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
       };
     }
 
-    function normalizeTokugiFromJson(raw, index = 0) {
-      if (typeof raw === 'string') {
-        const name = raw.trim();
-        if (!name) throw new Error(`${index + 1}件目: 特技名が空です`);
-        return {
-          id: `tokugi-${Date.now()}-${index}`,
-          name,
-          kind: '攻撃',
-          element: '無属性',
-          mpCost: 0,
-          scalingStat: '攻撃力',
-          target: '敵1体',
-          description: '',
-          category: '攻撃',
-          isCustom: true
-        };
-      }
-
-      const name = String(raw?.name || '').trim();
-      if (!name) throw new Error(`${index + 1}件目: 特技名が空です`);
-
-      const kind = String(raw.kind || raw.category || raw.type || '攻撃').trim();
-      const element = String(raw.element || raw.attr || '無属性').trim();
-      const mpCost = Number.isFinite(Number(raw.mpCost ?? raw.mp)) ? Math.max(0, Number(raw.mpCost ?? raw.mp)) : 0;
-      const scalingStat = String(raw.scalingStat || raw.stat || raw.influence || '攻撃力').trim();
-      const target = String(raw.target || '敵1体').trim();
-      const description = String(raw.description || raw.effect || raw.desc || '').trim();
-
-      return {
-        id: raw.id || `tokugi-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 6)}`,
-        name,
-        kind,
-        element,
-        mpCost,
-        scalingStat,
-        target,
-        description,
-        category: kind, // 既存互換用
-        isCustom: true
-      };
-    }
+    
 
     function fillTokugiModalFields(target = null) {
       const kindEl = document.getElementById('ec-tokugi-kind');
@@ -10620,19 +10645,7 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
       };
     }
 
-    function exportTokugisToJson() {
-      const list = (typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : []).map(tk => ({
-        name: tk.name,
-        kind: tk.kind || tk.category || '攻撃',
-        element: tk.element || '無属性',
-        mpCost: Number(tk.mpCost ?? tk.mp) || 0,
-        scalingStat: tk.scalingStat || '攻撃力',
-        target: tk.target || '敵1体',
-        description: tk.description || ''
-      }));
-      downloadJsonFile('dqm3rd_tokugis.json', list);
-      if (typeof showToast === 'function') showToast('特技JSONを出力しました');
-    }
+    
 	  
     function normalizeSkillFromJson(raw, index = 0) {
       const name = String(raw?.name || '').trim();
@@ -10680,15 +10693,7 @@ document.getElementById('cm-json-input')?.addEventListener('paste', () => {
       downloadJsonFile('dqm3rd_traits.json', list);
       if (typeof showToast === 'function') showToast('特性JSONを出力しました');
     }
-	function exportTokugisToJson() {
-	  const list = (typeof TOKUGI_LIST !== 'undefined' ? TOKUGI_LIST : []).map(tk => ({
-	    name: tk.name,
-	    category: tk.category || '',
-	    description: tk.description || ''
-	  }));
-	  downloadJsonFile('dqm3rd_tokugis.json', list);
-	  if (typeof showToast === 'function') showToast('特技JSONを出力しました');
-	}
+	
 	
 	function exportSkillsToJson() {
 	  const list = (typeof SKILL_TREES !== 'undefined' ? SKILL_TREES : []).map(s => ({
