@@ -9206,8 +9206,8 @@
  
 
 
-	   let TRAITS_LIST = [];
-   	　 let TOKUGIS_LIST = [];
+	   let TRAITS_LIST = INITIAL_TRAITS;
+	   let TOKUGI_LIST = INITIAL_TOKUGIS;
 	   window.addEventListener('DOMContentLoaded', async () => {
 		  // 1. データ初期化（モンスター・アクセサリ・特性・特技・パーティ・起動時JSON設定）
 		  if (typeof initMonsterCatalog === 'function') {
@@ -9653,8 +9653,7 @@
 
 
 
-	let TRAITS_LIST = INITIAL_TRAITS;
-	let TOKUGI_LIST = INITIAL_TOKUGIS;
+	
 
     function initTraitsAndTokugis() {
       // スキルラインナップ内の特技も自動収集
