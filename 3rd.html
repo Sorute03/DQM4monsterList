@@ -9754,84 +9754,86 @@
 		  return Array.from(map.values());
 		}
 		
+		function buildMergedEntries({ kind, initItems, autoItems, customItems, deletedSet }) {
+		  const entryMap = new Map();
+		
+		  (Array.isArray(initItems) ? initItems : []).forEach(item => {
+		    const rawName = item?.name ?? item?.n;
+		    const k = normalizeEntryNameKey(rawName);
+		    if (!k || deletedSet.has(`${kind}:${k}`)) return;
+		
+		    entryMap.set(k, {
+		      ...item,
+		      name: rawName,
+		      description: item.description ?? item.e ?? '',
+		      id: item.id || `init-${kind}-${k}`,
+		      isCustom: false
+		    });
+		  });
+		
+		  (Array.isArray(autoItems) ? autoItems : []).forEach(item => {
+		    const rawName = item?.name ?? item?.n;
+		    const k = normalizeEntryNameKey(rawName);
+		    if (!k || deletedSet.has(`${kind}:${k}`) || entryMap.has(k)) return;
+		
+		    entryMap.set(k, {
+		      ...item,
+		      name: rawName,
+		      description: item.description ?? item.e ?? '',
+		      id: item.id || `auto-${kind}-${k}`,
+		      isCustom: false
+		    });
+		  });
+		
+		  (Array.isArray(customItems) ? customItems : []).forEach(item => {
+		    const rawName = item?.name ?? item?.n;
+		    const k = normalizeEntryNameKey(rawName);
+		    if (!k) return;
+		
+		    deletedSet.delete(`${kind}:${k}`);
+		    const prev = entryMap.get(k);
+		    entryMap.set(k, {
+		      ...(prev || {}),
+		      ...item,
+		      name: rawName,
+		      description: item.description ?? item.e ?? prev?.description ?? '',
+		      id: prev?.id || item.id || `custom-${kind}-${k}`,
+		      isCustom: true
+		    });
+		  });
+		
+		  return Array.from(entryMap.values());
+		}
+
 		async function rebuildTraitsAndTokugis() {
-		  const deletedSet = await getDeletedEntryKeysSet();
-		  const savedCustomTraits = await idbGet('custom_traits', []);
-		  const savedCustomTokugis = await idbGet('custom_tokugis', []);
+		  const deletedSet = typeof getDeletedEntryKeysSet === 'function'
+		    ? await getDeletedEntryKeysSet()
+		    : new Set();
+		
+		  const savedCustomTraits = typeof idbGet === 'function' ? await idbGet('custom_traits', []) : [];
+		  const savedCustomTokugis = typeof idbGet === 'function' ? await idbGet('custom_tokugis', []) : [];
+		
 		  const initTraits = typeof INITIAL_TRAITS !== 'undefined' && Array.isArray(INITIAL_TRAITS) ? INITIAL_TRAITS : [];
 		  const initTokugis = typeof INITIAL_TOKUGIS !== 'undefined' && Array.isArray(INITIAL_TOKUGIS) ? INITIAL_TOKUGIS : [];
 		
-		  // 1. 特性: 初期データ + 自動抽出 + IndexedDBカスタム上書き（削除済み除外）
-		  const traitMap = new Map();
-		  initTraits.forEach(t => {
-		    const k = normalizeEntryNameKey(t.name ?? t.n);
-		    if (k && !deletedSet.has(`trait:${k}`)) {
-		      traitMap.set(k, {
-		        ...t,
-		        name: t.name ?? t.n,
-		        description: t.description ?? t.e ?? '',
-		        id: t.id || `init-trait-${k}`,
-		        isCustom: false
-		      });
-		    }
-		  });
-		  extractAutoTraits().forEach(t => {
-		    const k = normalizeEntryNameKey(t.name);
-		    if (k && !deletedSet.has(`trait:${k}`) && !traitMap.has(k)) {
-		      traitMap.set(k, t);
-		    }
-		  });
-		  (Array.isArray(savedCustomTraits) ? savedCustomTraits : []).forEach(t => {
-		    const k = normalizeEntryNameKey(t.name ?? t.n);
-		    if (!k) return;
-		    deletedSet.delete(`trait:${k}`);
-		    const prev = traitMap.get(k);
-		    traitMap.set(k, {
-		      ...(prev || {}),
-		      ...t,
-		      name: t.name ?? t.n,
-		      description: t.description ?? t.e ?? prev?.description ?? '',
-		      id: prev?.id || t.id || `custom-trait-${k}`,
-		      isCustom: true
-		    });
-		  });
-		  TRAITS_LIST = Array.from(traitMap.values());
+		  const autoTraits = typeof extractAutoTraits === 'function' ? extractAutoTraits() : [];
+		  const autoTokugis = typeof extractAutoTokugis === 'function' ? extractAutoTokugis() : [];
 		
-		  // 2. 特技: 初期データ + 自動抽出 + IndexedDBカスタム上書き（削除済み除外）
-		  const tokugiMap = new Map();
-		  initTokugis.forEach(tk => {
-		    const k = normalizeEntryNameKey(tk.name ?? tk.n);
-		    if (k && !deletedSet.has(`tokugi:${k}`)) {
-		      tokugiMap.set(k, {
-		        ...tk,
-		        name: tk.name ?? tk.n,
-		        description: tk.description ?? tk.e ?? '',
-		        id: tk.id || `init-tokugi-${k}`,
-		        isCustom: false
-		      });
-		    }
+		  TRAITS_LIST = buildMergedEntries({
+		    kind: 'trait',
+		    initItems: initTraits,
+		    autoItems: autoTraits,
+		    customItems: savedCustomTraits,
+		    deletedSet
 		  });
-		  extractAutoTokugis().forEach(tk => {
-		    const k = normalizeEntryNameKey(tk.name);
-		    if (k && !deletedSet.has(`tokugi:${k}`) && !tokugiMap.has(k)) {
-		      tokugiMap.set(k, tk);
-		    }
+		
+		  TOKUGI_LIST = buildMergedEntries({
+		    kind: 'tokugi',
+		    initItems: initTokugis,
+		    autoItems: autoTokugis,
+		    customItems: savedCustomTokugis,
+		    deletedSet
 		  });
-		  (Array.isArray(savedCustomTokugis) ? savedCustomTokugis : []).forEach(tk => {
-		    const k = normalizeEntryNameKey(tk.name ?? tk.n);
-		    if (!k) return;
-		    deletedSet.delete(`tokugi:${k}`);
-		    const prev = tokugiMap.get(k);
-		    tokugiMap.set(k, {
-		      ...(prev || {}),
-		      ...tk,
-		      name: tk.name ?? tk.n,
-		      description: tk.description ?? tk.e ?? prev?.description ?? '',
-		      id: prev?.id || tk.id || `custom-tokugi-${k}`,
-		      isCustom: true
-		    });
-		  });
-		  TOKUGI_LIST = Array.from(tokugiMap.values());
 		}
 		
 		async function saveCustomTraitsToStorage() {
@@ -10823,7 +10825,78 @@
 		    calcHealOrRevive
 		  };
 		})();
-		  
+
+	  	function renderTraitsAndTokugisManage() {
+		  const traitListEl = document.getElementById('trait-manage-list');
+		  const tokugiListEl = document.getElementById('tokugi-manage-list');
+		  const traitCountEl = document.getElementById('trait-list-count');
+		  const tokugiCountEl = document.getElementById('tokugi-list-count');
+		
+		  const kw = (document.getElementById('skill-dict-search')?.value || '').trim().toLowerCase();
+		  const traits = Array.isArray(TRAITS_LIST) ? TRAITS_LIST : [];
+		  const tokugis = Array.isArray(TOKUGI_LIST) ? TOKUGI_LIST : [];
+		
+		  const filteredTraits = traits.filter(t => {
+		    if (!kw) return true;
+		    return String(t.name || '').toLowerCase().includes(kw) ||
+		      String(t.description || '').toLowerCase().includes(kw);
+		  });
+		
+		  const filteredTokugis = tokugis.filter(tk => {
+		    if (!kw) return true;
+		    return String(tk.name || '').toLowerCase().includes(kw) ||
+		      String(tk.kind || tk.category || '').toLowerCase().includes(kw) ||
+		      String(tk.element || '').toLowerCase().includes(kw) ||
+		      String(tk.description || '').toLowerCase().includes(kw);
+		  });
+		
+		  if (traitCountEl) traitCountEl.textContent = `${filteredTraits.length}件`;
+		  if (tokugiCountEl) tokugiCountEl.textContent = `${filteredTokugis.length}件`;
+		
+		  if (traitListEl) {
+		    traitListEl.innerHTML = filteredTraits.length === 0
+		      ? '<div class="py-6 text-center text-slate-400 bg-slate-50 rounded-lg border border-slate-200">該当する特性がありません</div>'
+		      : filteredTraits.map(t => `
+		          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+		            <div class="space-y-0.5">
+		              <div class="font-bold text-slate-900">${t.name}</div>
+		              <div class="text-slate-600">${t.description || '説明なし'}</div>
+		            </div>
+		            <div class="flex items-center gap-1 shrink-0">
+		              <button type="button" onclick="openTraitModal('${t.id || ''}')" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100">編集</button>
+		              <button type="button" onclick="deleteTraitEntry('${t.id || ''}')" class="px-2 py-1 rounded border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">削除</button>
+		            </div>
+		          </div>
+		        `).join('');
+		  }
+		
+		  if (tokugiListEl) {
+		    tokugiListEl.innerHTML = filteredTokugis.length === 0
+		      ? '<div class="py-6 text-center text-slate-400 bg-slate-50 rounded-lg border border-slate-200">該当する特技がありません</div>'
+		      : filteredTokugis.map(tk => {
+		          const meta = [
+		            tk.kind || tk.category,
+		            tk.element,
+		            tk.mp !== undefined ? `MP:${tk.mp}` : '',
+		            tk.target
+		          ].filter(Boolean).join(' / ');
+		          return `
+		            <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+		              <div class="space-y-0.5">
+		                <div class="font-bold text-slate-900">${tk.name}</div>
+		                ${meta ? `<div class="text-[11px] font-mono text-indigo-700">${meta}</div>` : ''}
+		                <div class="text-slate-600">${tk.description || '説明なし'}</div>
+		              </div>
+		              <div class="flex items-center gap-1 shrink-0">
+		                <button type="button" onclick="openTokugiModal('${tk.id || ''}')" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100">編集</button>
+		                <button type="button" onclick="deleteTokugiEntry('${tk.id || ''}')" class="px-2 py-1 rounded border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">削除</button>
+		              </div>
+		            </div>
+		          `;
+		        }).join('');
+		  }
+		}
+				  
   </script>
 </body>
 </html>
