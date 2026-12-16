@@ -784,27 +784,6 @@
 
 
   <script>
-    // 19種耐性定義
-    const RESISTANCE_19_LABELS = [
-      'メラ', 'ヒャド', 'ギラ', 'バギ', 'イオ',
-      'デイン', 'ドルマ', 'ザバ', 'ジバリア', 'マホトーン',
-      'マヌーサ', 'どく', 'ねむり', 'マヒ', 'こんらん',
-      '休み', 'ザキ', 'ダウン', 'MP吸収'
-    ];
-
-    // 逆算・計算用の代表7属性耐性キー
-    const RESIST_KEYS = ['fire', 'ice', 'exp', 'dark', 'light', 'slash', 'breath'];
-    const RESIST_LABELS = {
-      fire: '炎・メラ',
-      ice: '氷・ヒャド',
-      exp: '爆発・イオ',
-      dark: '闇・ドルマ',
-      light: '光・デイン',
-      slash: '斬撃',
-      breath: 'ブレス'
-    };
-    const ALLOWED_RES_VALUES = [-75, -25, 0, 25, 50, 75, 100, 125];
-
     // モンスターリストなし版のため空配列からスタート
     const COMPACT_MONSTERS = [];
 	const INITIAL_TRAITS = [
