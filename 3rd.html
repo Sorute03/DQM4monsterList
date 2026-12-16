@@ -500,7 +500,7 @@
       <div id="party-simulation-result" class="p-4 rounded-xl border border-slate-200 bg-white space-y-2 text-sm"></div>
     </section>
 
-    <!-- モンスター追加・編集モーダル -->
+<!-- モンスター追加・編集モーダル -->
     <dialog id="custom-monster-dialog" class="rounded-xl p-0 backdrop:bg-slate-900/50 w-full max-w-3xl shadow-xl border border-slate-200">
       <div class="p-5 sm:p-6 space-y-4 bg-white max-h-[88vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -560,15 +560,15 @@
             <span class="block text-xs font-semibold text-slate-700 mb-1">登録サイズ</span>
             <div class="flex flex-wrap gap-3 text-xs">
               <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer">
-                <input type="radio" name="cm-size-mode" value="S" checked />
+                <input type="radio" name="cm-size-mode" value="S" checked onchange="updateMonsterModalSizeModeUI()" />
                 <span>Sサイズ</span>
               </label>
               <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer">
-                <input type="radio" name="cm-size-mode" value="L" />
+                <input type="radio" name="cm-size-mode" value="L" onchange="updateMonsterModalSizeModeUI()" />
                 <span>Lサイズ</span>
               </label>
               <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/50 cursor-pointer">
-                <input type="radio" name="cm-size-mode" value="BOTH" />
+                <input type="radio" name="cm-size-mode" value="BOTH" onchange="updateMonsterModalSizeModeUI()" />
                 <span>S・L両方（同時登録）</span>
               </label>
             </div>
@@ -605,13 +605,56 @@
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label for="cm-traits" class="block text-xs font-semibold text-slate-700 mb-1">特性（カンマ・読点区切り）</label>
-              <input id="cm-traits" type="text" placeholder="例: れんぞく×3, 自動HP回復" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <label id="cm-traits-label" for="cm-traits" class="block text-xs font-semibold text-slate-700">
+                  特性（カンマ・読点区切り／既存選択可）
+                </label>
+                <!-- BOTH選択時のみ表示されるS/L特性切替タブ -->
+                <div id="cm-traits-size-tabs" class="hidden inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-[11px]">
+                  <button type="button" id="cm-trait-tab-S" onclick="switchMonsterTraitEditSize('S')" class="px-2.5 py-0.5 rounded-md font-semibold bg-white text-indigo-700">
+                    Sサイズ特性
+                  </button>
+                  <button type="button" id="cm-trait-tab-L" onclick="switchMonsterTraitEditSize('L')" class="px-2.5 py-0.5 rounded-md font-semibold text-slate-700 hover:bg-slate-100">
+                    Lサイズ特性
+                  </button>
+                </div>
+              </div>
+
+              <div class="flex gap-1.5">
+                <select id="cm-trait-select" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800">
+                  <option value="">既存特性を選択...</option>
+                </select>
+                <button type="button" onclick="addSelectedEntryToMonsterInput('cm-trait-select', 'cm-traits')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 shrink-0">
+                  追加
+                </button>
+              </div>
+              <input id="cm-traits" type="text" oninput="handleMonsterTraitsInput()" placeholder="例: れんぞく×3, 自動HP回復" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+
+              <!-- 未登録特性が見つかった場合の詳細入力エリア -->
+              <div id="cm-new-traits-box" class="hidden space-y-2 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 text-xs">
+                <div class="font-semibold text-emerald-900">新規特性の詳細入力（保存時に特性一覧へ追加）</div>
+                <div id="cm-new-traits-fields" class="space-y-2"></div>
+              </div>
             </div>
-            <div>
-              <label for="cm-skills" class="block text-xs font-semibold text-slate-700 mb-1">スキル（カンマ・読点区切り）</label>
-              <input id="cm-skills" type="text" placeholder="例: スラフォース, 火の心" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+
+            <div class="space-y-1.5">
+              <label for="cm-skills" class="block text-xs font-semibold text-slate-700">スキル（カンマ・読点区切り／既存選択可）</label>
+              <div class="flex gap-1.5">
+                <select id="cm-skill-select" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800">
+                  <option value="">既存スキルを選択...</option>
+                </select>
+                <button type="button" onclick="addSelectedEntryToMonsterInput('cm-skill-select', 'cm-skills')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shrink-0">
+                  追加
+                </button>
+              </div>
+              <input id="cm-skills" type="text" oninput="syncNewTraitSkillDetailBoxes()" placeholder="例: スラフォース, 火の心" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+
+              <!-- 未登録スキルが見つかった場合の詳細入力エリア -->
+              <div id="cm-new-skills-box" class="hidden space-y-2 p-2.5 rounded-lg border border-indigo-200 bg-indigo-50/60 text-xs">
+                <div class="font-semibold text-indigo-900">新規スキルの詳細入力（保存時にスキル一覧へ追加）</div>
+                <div id="cm-new-skills-fields" class="space-y-2"></div>
+              </div>
             </div>
           </div>
 
@@ -651,8 +694,8 @@
         </div>
       </div>
     </dialog>
-
-    <!-- 特性・スキル・特技・アクセサリ 追加／編集モーダル -->
+	  
+	<!-- 特性・スキル・特技・アクセサリ 追加／編集モーダル -->
     <dialog id="entry-crud-dialog" class="rounded-xl p-0 backdrop:bg-slate-900/50 w-full max-w-2xl shadow-xl border border-slate-200">
       <div class="p-5 sm:p-6 space-y-4 bg-white max-h-[88vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -733,9 +776,101 @@
           </div>
 
           <!-- スキル専用フィールド -->
-          <div id="ec-skill-lineup-wrap" class="hidden">
-            <label for="ec-skill-lineup" class="block font-semibold text-slate-700 mb-1">スキル項目（1行につき「項目名_必要SP」）</label>
-            <textarea id="ec-skill-lineup" rows="7" placeholder="メラ_3&#10;ホイミ_10&#10;自動HP回復_100" class="w-full p-2.5 text-xs font-mono border border-slate-300 rounded-lg"></textarea>
+          <div id="ec-skill-lineup-wrap" class="hidden space-y-3 bg-indigo-50/40 p-3.5 rounded-xl border border-indigo-200">
+            <div class="flex items-center justify-between">
+              <span class="block font-semibold text-slate-800">スキル項目（既存特技選択・新規特技作成＋SP指定）</span>
+              <span id="ec-sf-items-count" class="text-[11px] font-semibold text-indigo-700">0項目</span>
+            </div>
+
+            <!-- 既存特技選択 / 新規特技作成 + SP入力バー -->
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-white p-2.5 rounded-lg border border-slate-200">
+              <div class="sm:col-span-6 space-y-1">
+                <label for="ec-sf-tokugi-select" class="block text-[11px] font-semibold text-slate-600">特技を選択（または新規作成）</label>
+                <select id="ec-sf-tokugi-select" onchange="handleEcSkillTokugiSelectChange()" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800">
+                  <option value="">既存特技を選択...</option>
+                  <option value="__NEW_TOKUGI__">＋ 新規特技を作成...</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-3 space-y-1">
+                <label for="ec-sf-tokugi-sp" class="block text-[11px] font-semibold text-slate-600">必要SP</label>
+                <input id="ec-sf-tokugi-sp" type="number" min="0" value="10" class="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" />
+              </div>
+
+              <div class="sm:col-span-3">
+                <button type="button" onclick="addTokugiToEcSkillLineup()" class="w-full px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition">
+                  ＋ 項目に追加
+                </button>
+              </div>
+            </div>
+
+            <!-- 新規特技作成詳細パネル（「＋ 新規特技を作成...」選択時に展開） -->
+            <div id="ec-sf-new-tokugi-panel" class="hidden space-y-2.5 p-3 rounded-lg border border-amber-300 bg-amber-50/80">
+              <div class="flex items-center justify-between">
+                <span class="font-bold text-amber-900">新規特技の作成（スキル保存時に特技一覧へ追加）</span>
+                <button type="button" onclick="closeEcSkillNewTokugiPanel()" class="text-[11px] text-amber-800 hover:underline">閉じる</button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="ec-sf-new-name" class="block text-[11px] font-semibold text-slate-700 mb-0.5">新規特技名 *</label>
+                  <input id="ec-sf-new-name" type="text" placeholder="例: ギガスラッシュ" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+                </div>
+                <div>
+                  <label for="ec-sf-new-kind" class="block text-[11px] font-semibold text-slate-700 mb-0.5">種類</label>
+                  <select id="ec-sf-new-kind" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                    <option value="攻撃">攻撃</option>
+                    <option value="呪文">呪文</option>
+                    <option value="ブレス">ブレス</option>
+                    <option value="体技">体技</option>
+                    <option value="回復">回復</option>
+                    <option value="補助">補助</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label for="ec-sf-new-element" class="block text-[11px] font-semibold text-slate-700 mb-0.5">攻撃属性</label>
+                  <input id="ec-sf-new-element" type="text" list="ec-tokugi-element-list" placeholder="例: 斬撃、雷、無属性" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+                </div>
+                <div>
+                  <label for="ec-sf-new-mp" class="block text-[11px] font-semibold text-slate-700 mb-0.5">消費MP</label>
+                  <input id="ec-sf-new-mp" type="number" min="0" value="10" class="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" />
+                </div>
+                <div>
+                  <label for="ec-sf-new-scaling" class="block text-[11px] font-semibold text-slate-700 mb-0.5">ダメージ影響</label>
+                  <select id="ec-sf-new-scaling" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                    <option value="攻撃力">攻撃力</option>
+                    <option value="賢さ">賢さ</option>
+                    <option value="守備力">守備力</option>
+                    <option value="素早さ">素早さ</option>
+                    <option value="最大HP">最大HP</option>
+                    <option value="なし">なし（固定・割合・補助）</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div>
+                  <label for="ec-sf-new-target" class="block text-[11px] font-semibold text-slate-700 mb-0.5">対象</label>
+                  <input id="ec-sf-new-target" type="text" list="ec-tokugi-target-list" placeholder="例: 敵全体、敵1体" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+                </div>
+                <div>
+                  <label for="ec-sf-new-desc" class="block text-[11px] font-semibold text-slate-700 mb-0.5">効果・説明</label>
+                  <input id="ec-sf-new-desc" type="text" placeholder="例: 敵全体に強力な斬撃ダメージ" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" />
+                </div>
+              </div>
+            </div>
+
+            <!-- 追加済み項目チップ一覧 -->
+            <div id="ec-sf-items-preview" class="flex flex-wrap gap-1.5"></div>
+
+            <!-- 1行につき「項目名_必要SP」のテキストエリア -->
+            <div>
+              <label for="ec-skill-lineup" class="block font-semibold text-slate-700 mb-1">スキル項目一覧（1行につき「項目名_必要SP」・直接編集可）</label>
+              <textarea id="ec-skill-lineup" rows="6" oninput="syncEcSkillLineupChips()" placeholder="メラ_3&#10;ホイミ_10&#10;自動HP回復_100" class="w-full p-2.5 text-xs font-mono border border-slate-300 rounded-lg bg-white"></textarea>
+            </div>
           </div>
 
           <!-- アクセサリ専用フィールド -->
@@ -804,6 +939,8 @@
               </div>
             </div>
           </div>
+        </form>
+      </div>
 
           <!-- 特技・特性・アクセサリ共通: 効果／説明・メモ -->
           <div id="ec-desc-wrap" class="hidden">
@@ -11154,8 +11291,563 @@
 		  if (selectEl) selectEl.value = '';
 		  if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
 		}
-	  
+	  	function populateMonsterModalTraitAndSkillSelects() {
+		  const traitSelect = document.getElementById('cm-trait-select');
+		  const skillSelect = document.getElementById('cm-skill-select');
+		
+		  if (traitSelect) {
+		    const prevTrait = traitSelect.value;
+		    const traitSet = new Set();
+		
+		    if (typeof TRAITS_LIST !== 'undefined' && Array.isArray(TRAITS_LIST)) {
+		      TRAITS_LIST.forEach(t => {
+		        const name = String(t?.name ?? t?.n ?? '').trim();
+		        if (name) traitSet.add(name);
+		      });
+		    }
+		    if (typeof CATALOG_MONSTERS !== 'undefined' && Array.isArray(CATALOG_MONSTERS)) {
+		      CATALOG_MONSTERS.forEach(m => {
+		        (Array.isArray(m?.traits) ? m.traits : []).forEach(name => {
+		          const n = String(name ?? '').trim();
+		          if (n) traitSet.add(n);
+		        });
+		      });
+		    }
+		
+		    const sortedTraits = Array.from(traitSet).sort((a, b) => a.localeCompare(b, 'ja'));
+		    traitSelect.innerHTML = '<option value="">既存特性を選択...</option>' +
+		      sortedTraits.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		    traitSelect.value = prevTrait && sortedTraits.includes(prevTrait) ? prevTrait : '';
+		  }
+		
+		  if (skillSelect) {
+		    const prevSkill = skillSelect.value;
+		    const skillSet = new Set();
+		
+		    if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		      SKILL_TREES.forEach(sk => {
+		        const name = String(sk?.name ?? sk?.n ?? '').trim();
+		        if (name) skillSet.add(name);
+		      });
+		    }
+		    if (typeof CATALOG_MONSTERS !== 'undefined' && Array.isArray(CATALOG_MONSTERS)) {
+		      CATALOG_MONSTERS.forEach(m => {
+		        (Array.isArray(m?.skills) ? m.skills : []).forEach(name => {
+		          const n = String(name ?? '').trim();
+		          if (n) skillSet.add(n);
+		        });
+		      });
+		    }
+		
+		    const sortedSkills = Array.from(skillSet).sort((a, b) => a.localeCompare(b, 'ja'));
+		    skillSelect.innerHTML = '<option value="">既存スキルを選択...</option>' +
+		      sortedSkills.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		    skillSelect.value = prevSkill && sortedSkills.includes(prevSkill) ? prevSkill : '';
+		  }
+		}
+		
+		function addSelectedEntryToMonsterInput(selectId, inputId) {
+		  const selectEl = document.getElementById(selectId);
+		  const inputEl = document.getElementById(inputId);
+		  if (!selectEl || !inputEl) return;
+		
+		  const picked = String(selectEl.value || '').trim();
+		  if (!picked) return;
+		
+		  const currentTokens = String(inputEl.value || '')
+		    .split(/[,、，]/)
+		    .map(s => s.trim())
+		    .filter(Boolean);
+		
+		  if (!currentTokens.includes(picked)) {
+		    currentTokens.push(picked);
+		    inputEl.value = currentTokens.join(', ');
+		  }
+		
+		  selectEl.value = '';
+		  inputEl.dispatchEvent(new Event('input', { bubbles: true }));
+		  inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+		}
 
+
+	  	function parseCommaSeparatedTokens(raw) {
+  return Array.from(new Set(
+    String(raw || '')
+      .split(/[,、，]/)
+      .map(s => s.trim())
+      .filter(Boolean)
+  ));
+}
+
+function getExistingTraitNameSet() {
+  const set = new Set();
+  if (typeof TRAITS_LIST !== 'undefined' && Array.isArray(TRAITS_LIST)) {
+    TRAITS_LIST.forEach(t => {
+      const n = String(t?.name ?? t?.n ?? '').trim();
+      if (n) set.add(n);
+    });
+  }
+  return set;
+}
+
+function getExistingSkillNameSet() {
+  const set = new Set();
+  if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+    SKILL_TREES.forEach(sk => {
+      const n = String(sk?.name ?? sk?.n ?? '').trim();
+      if (n) set.add(n);
+    });
+  }
+  return set;
+}
+
+function syncNewTraitSkillDetailBoxes() {
+  const traitBox = document.getElementById('cm-new-traits-box');
+  const traitFields = document.getElementById('cm-new-traits-fields');
+  const skillBox = document.getElementById('cm-new-skills-box');
+  const skillFields = document.getElementById('cm-new-skills-fields');
+
+  const traitTokens = parseCommaSeparatedTokens(document.getElementById('cm-traits')?.value);
+  const existingTraits = getExistingTraitNameSet();
+  const newTraitNames = traitTokens.filter(name => !existingTraits.has(name));
+
+  if (traitBox && traitFields) {
+    if (newTraitNames.length === 0) {
+      traitBox.classList.add('hidden');
+      traitFields.innerHTML = '';
+    } else {
+      const prevDescMap = new Map();
+      traitFields.querySelectorAll('[data-new-trait-name]').forEach(el => {
+        prevDescMap.set(el.getAttribute('data-new-trait-name'), el.value);
+      });
+
+      traitBox.classList.remove('hidden');
+      traitFields.innerHTML = newTraitNames.map(name => {
+        const prevVal = prevDescMap.get(name) ?? '';
+        return `
+          <div class="p-2 rounded bg-white border border-emerald-200 space-y-1">
+            <div class="font-semibold text-slate-800">新規特性: ${escapeHtmlAttr(name)}</div>
+            <input
+              type="text"
+              data-new-trait-name="${escapeHtmlAttr(name)}"
+              value="${escapeHtmlAttr(prevVal)}"
+              placeholder="効果・説明を入力（任意）"
+              class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+            />
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const skillTokens = parseCommaSeparatedTokens(document.getElementById('cm-skills')?.value);
+  const existingSkills = getExistingSkillNameSet();
+  const newSkillNames = skillTokens.filter(name => !existingSkills.has(name));
+
+  if (skillBox && skillFields) {
+    if (newSkillNames.length === 0) {
+      skillBox.classList.add('hidden');
+      skillFields.innerHTML = '';
+    } else {
+      const prevLineupMap = new Map();
+      skillFields.querySelectorAll('[data-new-skill-name]').forEach(el => {
+        prevLineupMap.set(el.getAttribute('data-new-skill-name'), el.value);
+      });
+
+      skillBox.classList.remove('hidden');
+      skillFields.innerHTML = newSkillNames.map(name => {
+        const prevVal = prevLineupMap.get(name) ?? '';
+        return `
+          <div class="p-2 rounded bg-white border border-indigo-200 space-y-1">
+            <div class="font-semibold text-slate-800">新規スキル: ${escapeHtmlAttr(name)}</div>
+            <textarea
+              rows="3"
+              data-new-skill-name="${escapeHtmlAttr(name)}"
+              placeholder="1行につき「項目名_必要SP」（例: メラ_3）"
+              class="w-full p-2 text-xs font-mono border border-slate-300 rounded bg-white"
+            >${escapeHtmlAttr(prevVal)}</textarea>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+}
+
+function parseSkillLineupText(rawText) {
+  return String(rawText || '')
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const parts = line.split('_');
+      if (parts.length >= 2) {
+        const sp = Number(parts.pop());
+        const itemName = parts.join('_').trim();
+        return { name: itemName, sp: Number.isFinite(sp) ? sp : 0 };
+      }
+      return { name: line, sp: 0 };
+    })
+    .filter(item => item.name);
+}
+
+		async function saveNewTraitsAndSkillsFromMonsterModal() {
+		  const traitInputs = Array.from(document.querySelectorAll('#cm-new-traits-fields [data-new-trait-name]'));
+		  const skillInputs = Array.from(document.querySelectorAll('#cm-new-skills-fields [data-new-skill-name]'));
+		
+		  let updatedTraits = false;
+		  if (traitInputs.length > 0 && typeof idbGet === 'function' && typeof idbSet === 'function') {
+		    const customTraits = await idbGet('custom_traits', []);
+		    const list = Array.isArray(customTraits) ? [...customTraits] : [];
+		
+		    traitInputs.forEach(input => {
+		      const name = String(input.getAttribute('data-new-trait-name') || '').trim();
+		      const description = String(input.value || '').trim();
+		      if (!name) return;
+		
+		      const idx = list.findIndex(item => String(item?.name ?? item?.n ?? '').trim() === name);
+		      const entry = {
+		        id: idx >= 0 && list[idx].id ? list[idx].id : `custom-trait-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+		        name,
+		        description,
+		        isCustom: true
+		      };
+		      if (idx >= 0) list[idx] = { ...list[idx], ...entry };
+		      else list.push(entry);
+		      updatedTraits = true;
+		    });
+		
+		    if (updatedTraits) {
+		      await idbSet('custom_traits', list);
+		    }
+		  }
+		
+		  let updatedSkills = false;
+		  if (skillInputs.length > 0 && typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		    skillInputs.forEach(input => {
+		      const name = String(input.getAttribute('data-new-skill-name') || '').trim();
+		      const items = parseSkillLineupText(input.value);
+		      if (!name) return;
+		
+		      const idx = SKILL_TREES.findIndex(sk => String(sk?.name ?? sk?.n ?? '').trim() === name);
+		      const newSkill = {
+		        id: idx >= 0 && SKILL_TREES[idx].id ? SKILL_TREES[idx].id : `custom-skill-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+		        name,
+		        items,
+		        isCustom: true
+		      };
+		      if (idx >= 0) SKILL_TREES[idx] = { ...SKILL_TREES[idx], ...newSkill };
+		      else SKILL_TREES.push(newSkill);
+		      updatedSkills = true;
+		    });
+		
+		    if (updatedSkills && typeof idbGet === 'function' && typeof idbSet === 'function') {
+		      const customSkills = await idbGet('custom_skills', []);
+		      const map = new Map();
+		      (Array.isArray(customSkills) ? customSkills : []).forEach(sk => {
+		        const k = String(sk?.name ?? sk?.n ?? '').trim();
+		        if (k) map.set(k, sk);
+		      });
+		      SKILL_TREES.filter(sk => sk.isCustom).forEach(sk => {
+		        const k = String(sk?.name ?? sk?.n ?? '').trim();
+		        if (k) map.set(k, sk);
+		      });
+		      await idbSet('custom_skills', Array.from(map.values()));
+		    }
+		  }
+		
+		  if (updatedTraits || updatedSkills) {
+		    if (typeof rebuildTraitsAndTokugis === 'function') await rebuildTraitsAndTokugis();
+		    if (typeof populateMonsterModalTraitAndSkillSelects === 'function') populateMonsterModalTraitAndSkillSelects();
+		    if (typeof populateSkillTokugiFilterOptions === 'function') populateSkillTokugiFilterOptions();
+		    if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+		    if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+		  }
+		}
+	  
+	  	let cmTraitsBySize = { S: '', L: '' };
+		let cmActiveTraitSize = 'S';
+		
+		function getSelectedMonsterSizeMode() {
+		  return document.querySelector('input[name="cm-size-mode"]:checked')?.value || 'S';
+		}
+		
+		function handleMonsterTraitsInput() {
+		  const inputEl = document.getElementById('cm-traits');
+		  if (!inputEl) return;
+		
+		  const mode = getSelectedMonsterSizeMode();
+		  if (mode === 'BOTH') {
+		    cmTraitsBySize[cmActiveTraitSize] = inputEl.value;
+		  } else {
+		    cmTraitsBySize.S = inputEl.value;
+		    cmTraitsBySize.L = inputEl.value;
+		  }
+		
+		  if (typeof syncNewTraitSkillDetailBoxes === 'function') {
+		    syncNewTraitSkillDetailBoxes();
+		  }
+		}
+		
+		function switchMonsterTraitEditSize(size) {
+		  const targetSize = size === 'L' ? 'L' : 'S';
+		  const inputEl = document.getElementById('cm-traits');
+		  if (inputEl && getSelectedMonsterSizeMode() === 'BOTH') {
+		    cmTraitsBySize[cmActiveTraitSize] = inputEl.value;
+		  }
+		
+		  cmActiveTraitSize = targetSize;
+		  if (inputEl) {
+		    inputEl.value = cmTraitsBySize[targetSize] ?? '';
+		  }
+		
+		  const tabS = document.getElementById('cm-trait-tab-S');
+		  const tabL = document.getElementById('cm-trait-tab-L');
+		  const activeCls = 'px-2.5 py-0.5 rounded-md font-semibold bg-white text-indigo-700';
+		  const inactiveCls = 'px-2.5 py-0.5 rounded-md font-semibold text-slate-700 hover:bg-slate-100';
+		
+		  if (tabS) tabS.className = targetSize === 'S' ? activeCls : inactiveCls;
+		  if (tabL) tabL.className = targetSize === 'L' ? activeCls : inactiveCls;
+		
+		  const labelEl = document.getElementById('cm-traits-label');
+		  if (labelEl && getSelectedMonsterSizeMode() === 'BOTH') {
+		    labelEl.textContent = `特性（${targetSize}サイズ用／カンマ・読点区切り）`;
+		  }
+		}
+		
+		function updateMonsterModalSizeModeUI() {
+		  const mode = getSelectedMonsterSizeMode();
+		  const tabsWrap = document.getElementById('cm-traits-size-tabs');
+		  const labelEl = document.getElementById('cm-traits-label');
+		  const inputEl = document.getElementById('cm-traits');
+		
+		  if (mode === 'BOTH') {
+		    if (tabsWrap) tabsWrap.classList.remove('hidden');
+		    if (inputEl && !cmTraitsBySize.S && !cmTraitsBySize.L && inputEl.value) {
+		      cmTraitsBySize.S = inputEl.value;
+		      cmTraitsBySize.L = inputEl.value;
+		    }
+		    switchMonsterTraitEditSize(cmActiveTraitSize);
+		  } else {
+		    if (tabsWrap) tabsWrap.classList.add('hidden');
+		    if (labelEl) labelEl.textContent = '特性（カンマ・読点区切り／既存選択可）';
+		    if (inputEl) {
+		      inputEl.value = cmTraitsBySize[mode] || cmTraitsBySize.S || cmTraitsBySize.L || '';
+		    }
+		  }
+		
+		  if (typeof syncNewTraitSkillDetailBoxes === 'function') {
+		    syncNewTraitSkillDetailBoxes();
+		  }
+		}
+		
+		function getMonsterFormTraitsForSize(size) {
+		  const mode = getSelectedMonsterSizeMode();
+		  const currentVal = document.getElementById('cm-traits')?.value ?? '';
+		  if (mode === 'BOTH') {
+		    const raw = size === 'L'
+		      ? (cmActiveTraitSize === 'L' ? currentVal : cmTraitsBySize.L)
+		      : (cmActiveTraitSize === 'S' ? currentVal : cmTraitsBySize.S);
+		    return parseCommaSeparatedTokens(raw);
+		  }
+		  return parseCommaSeparatedTokens(currentVal);
+		}
+
+
+	
+		let ecPendingNewTokugis = new Map();
+
+		function populateEcSkillTokugiSelect() {
+		  const selectEl = document.getElementById('ec-sf-tokugi-select');
+		  if (!selectEl) return;
+		
+		  const nameSet = new Set();
+		  if (typeof TOKUGI_LIST !== 'undefined' && Array.isArray(TOKUGI_LIST)) {
+		    TOKUGI_LIST.forEach(tk => {
+		      const n = String(tk?.name ?? tk?.n ?? '').trim();
+		      if (n) nameSet.add(n);
+		    });
+		  }
+		  if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		    SKILL_TREES.forEach(sk => {
+		      (Array.isArray(sk?.items) ? sk.items : []).forEach(it => {
+		        const n = String(it?.name ?? '').trim();
+		        if (n) nameSet.add(n);
+		      });
+		    });
+		  }
+		  ecPendingNewTokugis.forEach((_, name) => nameSet.add(name));
+		
+		  const sorted = Array.from(nameSet).sort((a, b) => a.localeCompare(b, 'ja'));
+		  selectEl.innerHTML =
+		    '<option value="">既存特技を選択...</option>' +
+		    '<option value="__NEW_TOKUGI__">＋ 新規特技を作成...</option>' +
+		    sorted.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		  selectEl.value = '';
+		  handleEcSkillTokugiSelectChange();
+		}
+		
+		function handleEcSkillTokugiSelectChange() {
+		  const selectEl = document.getElementById('ec-sf-tokugi-select');
+		  const panelEl = document.getElementById('ec-sf-new-tokugi-panel');
+		  if (!selectEl || !panelEl) return;
+		
+		  const isNew = selectEl.value === '__NEW_TOKUGI__';
+		  panelEl.classList.toggle('hidden', !isNew);
+		  if (isNew) {
+		    document.getElementById('ec-sf-new-name')?.focus();
+		  }
+		}
+		
+		function closeEcSkillNewTokugiPanel() {
+		  const selectEl = document.getElementById('ec-sf-tokugi-select');
+		  const panelEl = document.getElementById('ec-sf-new-tokugi-panel');
+		  if (panelEl) panelEl.classList.add('hidden');
+		  if (selectEl && selectEl.value === '__NEW_TOKUGI__') {
+		    selectEl.value = '';
+		  }
+		}
+		
+		function parseEcSkillLineupLines() {
+		  const raw = document.getElementById('ec-skill-lineup')?.value || '';
+		  return raw
+		    .split(/\r?\n/)
+		    .map(line => line.trim())
+		    .filter(Boolean)
+		    .map(line => {
+		      const parts = line.split('_');
+		      if (parts.length >= 2) {
+		        const sp = Number(parts.pop());
+		        const name = parts.join('_').trim();
+		        return { name, sp: Number.isFinite(sp) && sp >= 0 ? sp : 0 };
+		      }
+		      return { name: line, sp: 0 };
+		    })
+		    .filter(it => it.name);
+		}
+		
+		function writeEcSkillLineupLines(rows) {
+		  const textarea = document.getElementById('ec-skill-lineup');
+		  if (!textarea) return;
+		  textarea.value = rows.map(r => `${r.name}_${r.sp}`).join('\n');
+		  syncEcSkillLineupChips();
+		}
+		
+		function addTokugiToEcSkillLineup() {
+		  const selectEl = document.getElementById('ec-sf-tokugi-select');
+		  const spEl = document.getElementById('ec-sf-tokugi-sp');
+		  if (!selectEl || !spEl) return;
+		
+		  const spNum = Number(spEl.value);
+		  const sp = Number.isFinite(spNum) && spNum >= 0 ? spNum : 0;
+		
+		  let name = '';
+		  if (selectEl.value === '__NEW_TOKUGI__') {
+		    name = String(document.getElementById('ec-sf-new-name')?.value || '').trim();
+		    if (!name) {
+		      alert('新規特技名を入力してください。');
+		      document.getElementById('ec-sf-new-name')?.focus();
+		      return;
+		    }
+		
+		    const mpNum = Number(document.getElementById('ec-sf-new-mp')?.value);
+		    ecPendingNewTokugis.set(name, {
+		      name,
+		      kind: document.getElementById('ec-sf-new-kind')?.value || '攻撃',
+		      element: String(document.getElementById('ec-sf-new-element')?.value || '').trim(),
+		      mp: Number.isFinite(mpNum) && mpNum >= 0 ? mpNum : 0,
+		      scaling: document.getElementById('ec-sf-new-scaling')?.value || '攻撃力',
+		      target: String(document.getElementById('ec-sf-new-target')?.value || '').trim(),
+		      description: String(document.getElementById('ec-sf-new-desc')?.value || '').trim(),
+		      isCustom: true
+		    });
+		
+		    ['ec-sf-new-name', 'ec-sf-new-element', 'ec-sf-new-target', 'ec-sf-new-desc'].forEach(id => {
+		      const el = document.getElementById(id);
+		      if (el) el.value = '';
+		    });
+		    const newMpEl = document.getElementById('ec-sf-new-mp');
+		    if (newMpEl) newMpEl.value = '10';
+		    closeEcSkillNewTokugiPanel();
+		  } else {
+		    name = String(selectEl.value || '').trim();
+		    if (!name) {
+		      alert('特技を選択するか、「＋ 新規特技を作成...」を選んでください。');
+		      return;
+		    }
+		  }
+		
+		  const rows = parseEcSkillLineupLines();
+		  const idx = rows.findIndex(r => r.name === name);
+		  if (idx >= 0) rows[idx].sp = sp;
+		  else rows.push({ name, sp });
+		
+		  writeEcSkillLineupLines(rows);
+		  selectEl.value = '';
+		}
+		
+		function removeEcSkillLineupRow(index) {
+		  const rows = parseEcSkillLineupLines();
+		  rows.splice(index, 1);
+		  writeEcSkillLineupLines(rows);
+		}
+		
+		function syncEcSkillLineupChips() {
+		  const previewEl = document.getElementById('ec-sf-items-preview');
+		  const countEl = document.getElementById('ec-sf-items-count');
+		  const rows = parseEcSkillLineupLines();
+		
+		  if (countEl) countEl.textContent = `${rows.length}項目`;
+		  if (!previewEl) return;
+		
+		  if (rows.length === 0) {
+		    previewEl.innerHTML = '';
+		    return;
+		  }
+		
+		  previewEl.innerHTML = rows.map((r, idx) => {
+		    const isNew = ecPendingNewTokugis.has(r.name);
+		    return `
+		      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-medium ${isNew ? 'bg-amber-50 border-amber-300 text-amber-900' : 'bg-white border-slate-300 text-slate-800'}">
+		        <span>${escapeHtmlAttr(r.name)}</span>
+		        <span class="font-mono font-semibold text-indigo-600">${escapeHtmlAttr(r.sp)}SP</span>
+		        ${isNew ? '<span class="px-1 rounded bg-amber-200/80 text-[10px] font-bold">新規</span>' : ''}
+		        <button type="button" onclick="removeEcSkillLineupRow(${idx})" class="text-slate-400 hover:text-rose-600 font-bold leading-none">&times;</button>
+		      </span>
+		    `;
+		  }).join('');
+		}
+		
+		async function saveEcPendingNewTokugis() {
+		  if (ecPendingNewTokugis.size === 0) return;
+		
+		  const rows = parseEcSkillLineupLines();
+		  const usedNames = new Set(rows.map(r => r.name));
+		  const entriesToSave = Array.from(ecPendingNewTokugis.values()).filter(tk => usedNames.has(tk.name));
+		  if (entriesToSave.length === 0) return;
+		
+		  if (typeof idbGet === 'function' && typeof idbSet === 'function') {
+		    const saved = await idbGet('custom_tokugis', []);
+		    const list = Array.isArray(saved) ? [...saved] : [];
+		
+		    entriesToSave.forEach(entry => {
+		      const idx = list.findIndex(item => String(item?.name ?? item?.n ?? '').trim() === entry.name);
+		      const record = {
+		        id: idx >= 0 && list[idx].id ? list[idx].id : `custom-tokugi-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+		        ...entry,
+		        isCustom: true
+		      };
+		      if (idx >= 0) list[idx] = { ...list[idx], ...record };
+		      else list.push(record);
+		    });
+		
+		    await idbSet('custom_tokugis', list);
+		  }
+		
+		  ecPendingNewTokugis.clear();
+		  if (typeof rebuildTraitsAndTokugis === 'function') await rebuildTraitsAndTokugis();
+		  if (typeof populateSkillTokugiFilterOptions === 'function') populateSkillTokugiFilterOptions();
+		  if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+		}
   </script>
 </body>
 </html>
