@@ -11848,6 +11848,152 @@ function parseSkillLineupText(rawText) {
 		  if (typeof populateSkillTokugiFilterOptions === 'function') populateSkillTokugiFilterOptions();
 		  if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
 		}
+
+
+
+	  	function extractEntryNamesFromSource(source) {
+		  const names = [];
+		  if (!source) return names;
+		
+		  if (Array.isArray(source)) {
+		    source.forEach(item => {
+		      if (typeof item === 'string') {
+		        const s = item.trim();
+		        if (s) names.push(s);
+		      } else if (item && typeof item === 'object') {
+		        const s = String(item.name ?? item.n ?? item.title ?? item.label ?? '').trim();
+		        if (s) names.push(s);
+		      }
+		    });
+		  } else if (typeof source === 'object') {
+		    Object.entries(source).forEach(([key, val]) => {
+		      if (val && typeof val === 'object') {
+		        const s = String(val.name ?? val.n ?? key ?? '').trim();
+		        if (s) names.push(s);
+		      } else if (String(key).trim()) {
+		        names.push(String(key).trim());
+		      }
+		    });
+		  }
+		
+		  return names;
+		}
+		
+		function getSafeGlobal(names) {
+		  for (const varName of names) {
+		    try {
+		      // lexical (let/const) と window プロパティの両方を確認
+		      const val = Function(`return (typeof ${varName} !== "undefined") ? ${varName} : undefined;`)();
+		      if (val !== undefined && val !== null) return val;
+		    } catch (_) {}
+		    if (typeof window !== 'undefined' && window[varName] !== undefined && window[varName] !== null) {
+		      return window[varName];
+		    }
+		  }
+		  return null;
+		}
+		
+		function collectAllTraitNames() {
+		  const set = new Set();
+		  const sources = [
+		    getSafeGlobal(['TRAITS_LIST', 'ALL_TRAITS', 'BASE_TRAITS', 'CUSTOM_TRAITS']),
+		    getSafeGlobal(['CATALOG_MONSTERS', 'MONSTERS_LIST', 'ALL_MONSTERS', 'MONSTERS'])
+		  ];
+		
+		  sources.forEach(src => {
+		    if (Array.isArray(src) && src.length > 0 && src[0] && Array.isArray(src[0].traits)) {
+		      src.forEach(m => extractEntryNamesFromSource(m.traits).forEach(n => set.add(n)));
+		    } else {
+		      extractEntryNamesFromSource(src).forEach(n => set.add(n));
+		    }
+		  });
+		
+		  // DOM上の特性一覧（#trait-manage-list）からも保険で拾う
+		  document.querySelectorAll('#trait-manage-list [data-name], #trait-manage-list .font-bold, #trait-manage-list .font-semibold').forEach(el => {
+		    const t = String(el.dataset?.name || el.textContent || '').trim();
+		    if (t && t.length <= 40 && !/^\d+件$/.test(t)) set.add(t);
+		  });
+		
+		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+		}
+		
+		function collectAllSkillNames() {
+		  const set = new Set();
+		  const sources = [
+		    getSafeGlobal(['SKILL_TREES', 'SKILLS_LIST', 'ALL_SKILLS', 'BASE_SKILLS', 'CUSTOM_SKILLS']),
+		    getSafeGlobal(['CATALOG_MONSTERS', 'MONSTERS_LIST', 'ALL_MONSTERS', 'MONSTERS'])
+		  ];
+		
+		  sources.forEach(src => {
+		    if (Array.isArray(src) && src.length > 0 && src[0] && Array.isArray(src[0].skills)) {
+		      src.forEach(m => extractEntryNamesFromSource(m.skills).forEach(n => set.add(n)));
+		    } else {
+		      extractEntryNamesFromSource(src).forEach(n => set.add(n));
+		    }
+		  });
+		
+		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+		}
+		
+		function collectAllTokugiNames() {
+		  const set = new Set();
+		
+		  const tokugiSrc = getSafeGlobal(['TOKUGI_LIST', 'TOKUGIS_LIST', 'ALL_TOKUGIS', 'BASE_TOKUGIS', 'CUSTOM_TOKUGIS']);
+		  extractEntryNamesFromSource(tokugiSrc).forEach(n => set.add(n));
+		
+		  // SKILL_TREES の items / tokugis からも特技名を抽出
+		  const skillSrc = getSafeGlobal(['SKILL_TREES', 'SKILLS_LIST', 'ALL_SKILLS']);
+		  if (Array.isArray(skillSrc)) {
+		    skillSrc.forEach(sk => {
+		      extractEntryNamesFromSource(sk?.items).forEach(n => set.add(n));
+		      extractEntryNamesFromSource(sk?.tokugis).forEach(n => set.add(n));
+		    });
+		  } else if (skillSrc && typeof skillSrc === 'object') {
+		    Object.values(skillSrc).forEach(sk => {
+		      extractEntryNamesFromSource(sk?.items).forEach(n => set.add(n));
+		      extractEntryNamesFromSource(sk?.tokugis).forEach(n => set.add(n));
+		    });
+		  }
+		
+		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+		}
+
+	  	function refreshAllEntrySelectDropdowns() {
+		  // 1. モンスター追加モーダルの「既存特性」プルダウン
+		  const traitSelect = document.getElementById('cm-trait-select');
+		  if (traitSelect) {
+		    const prev = traitSelect.value;
+		    const traits = collectAllTraitNames();
+		    traitSelect.innerHTML =
+		      '<option value="">既存特性を選択...</option>' +
+		      traits.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		    traitSelect.value = prev && traits.includes(prev) ? prev : '';
+		  }
+		
+		  // 2. モンスター追加モーダルの「既存スキル」プルダウン
+		  const skillSelect = document.getElementById('cm-skill-select');
+		  if (skillSelect) {
+		    const prev = skillSelect.value;
+		    const skills = collectAllSkillNames();
+		    skillSelect.innerHTML =
+		      '<option value="">既存スキルを選択...</option>' +
+		      skills.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		    skillSelect.value = prev && skills.includes(prev) ? prev : '';
+		  }
+		
+		  // 3. スキル追加モーダルの「既存特技」プルダウン（#ec-sf-tokugi-select / #sf-tokugi-select 両対応）
+		  const tokugis = collectAllTokugiNames();
+		  ['ec-sf-tokugi-select', 'sf-tokugi-select'].forEach(id => {
+		    const tkSelect = document.getElementById(id);
+		    if (!tkSelect) return;
+		    const prev = tkSelect.value;
+		    tkSelect.innerHTML =
+		      '<option value="">既存特技を選択...</option>' +
+		      '<option value="__NEW_TOKUGI__">＋ 新規特技を作成...</option>' +
+		      tokugis.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		    tkSelect.value = prev && (prev === '__NEW_TOKUGI__' || tokugis.includes(prev)) ? prev : '';
+		  });
+		}
   </script>
 </body>
 </html>
