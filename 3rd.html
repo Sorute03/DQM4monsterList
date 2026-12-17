@@ -11469,6 +11469,95 @@
 		    }
 		  });
 		});
+
+
+	  	let cmTraitsBySize = { S: '', L: '' };
+		let cmActiveTraitSize = 'S';
+		
+		function getSelectedMonsterSizeMode() {
+		  return document.querySelector('input[name="cm-size-mode"]:checked')?.value || 'S';
+		}
+		
+		function handleMonsterTraitsInput() {
+		  const inputEl = document.getElementById('cm-traits');
+		  if (!inputEl) return;
+		
+		  const mode = getSelectedMonsterSizeMode();
+		  if (mode === 'BOTH') {
+		    cmTraitsBySize[cmActiveTraitSize] = inputEl.value;
+		  } else {
+		    cmTraitsBySize.S = inputEl.value;
+		    cmTraitsBySize.L = inputEl.value;
+		  }
+		
+		  if (typeof syncNewTraitSkillDetailBoxes === 'function') {
+		    syncNewTraitSkillDetailBoxes();
+		  }
+		}
+		
+		function switchMonsterTraitEditSize(size) {
+		  const targetSize = size === 'L' ? 'L' : 'S';
+		  const inputEl = document.getElementById('cm-traits');
+		  if (inputEl && getSelectedMonsterSizeMode() === 'BOTH') {
+		    cmTraitsBySize[cmActiveTraitSize] = inputEl.value;
+		  }
+		
+		  cmActiveTraitSize = targetSize;
+		  if (inputEl) {
+		    inputEl.value = cmTraitsBySize[targetSize] ?? '';
+		  }
+		
+		  const tabS = document.getElementById('cm-trait-tab-S');
+		  const tabL = document.getElementById('cm-trait-tab-L');
+		  const activeCls = 'px-2.5 py-0.5 rounded-md font-semibold bg-white text-indigo-700';
+		  const inactiveCls = 'px-2.5 py-0.5 rounded-md font-semibold text-slate-700 hover:bg-slate-100';
+		
+		  if (tabS) tabS.className = targetSize === 'S' ? activeCls : inactiveCls;
+		  if (tabL) tabL.className = targetSize === 'L' ? activeCls : inactiveCls;
+		
+		  const labelEl = document.getElementById('cm-traits-label');
+		  if (labelEl && getSelectedMonsterSizeMode() === 'BOTH') {
+		    labelEl.textContent = `特性（${targetSize}サイズ用／カンマ・読点区切り）`;
+		  }
+		}
+		
+		function updateMonsterModalSizeModeUI() {
+		  const mode = getSelectedMonsterSizeMode();
+		  const tabsWrap = document.getElementById('cm-traits-size-tabs');
+		  const labelEl = document.getElementById('cm-traits-label');
+		  const inputEl = document.getElementById('cm-traits');
+		
+		  if (mode === 'BOTH') {
+		    if (tabsWrap) tabsWrap.classList.remove('hidden');
+		    if (inputEl && !cmTraitsBySize.S && !cmTraitsBySize.L && inputEl.value) {
+		      cmTraitsBySize.S = inputEl.value;
+		      cmTraitsBySize.L = inputEl.value;
+		    }
+		    switchMonsterTraitEditSize(cmActiveTraitSize);
+		  } else {
+		    if (tabsWrap) tabsWrap.classList.add('hidden');
+		    if (labelEl) labelEl.textContent = '特性（カンマ・読点区切り／既存選択可）';
+		    if (inputEl) {
+		      inputEl.value = cmTraitsBySize[mode] || cmTraitsBySize.S || cmTraitsBySize.L || '';
+		    }
+		  }
+		
+		  if (typeof syncNewTraitSkillDetailBoxes === 'function') {
+		    syncNewTraitSkillDetailBoxes();
+		  }
+		}
+		
+		function getMonsterFormTraitsForSize(size) {
+		  const mode = getSelectedMonsterSizeMode();
+		  const currentVal = document.getElementById('cm-traits')?.value ?? '';
+		  if (mode === 'BOTH') {
+		    const raw = size === 'L'
+		      ? (cmActiveTraitSize === 'L' ? currentVal : cmTraitsBySize.L)
+		      : (cmActiveTraitSize === 'S' ? currentVal : cmTraitsBySize.S);
+		    return parseCommaSeparatedTokens(raw);
+		  }
+		  return parseCommaSeparatedTokens(currentVal);
+		}	
 		
 		refreshAllEntrySelectDropdowns();
   </script>
