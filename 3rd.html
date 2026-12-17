@@ -11370,125 +11370,125 @@
 		}
 
 
-	  	function parseCommaSeparatedTokens(raw) {
-  return Array.from(new Set(
-    String(raw || '')
-      .split(/[,、，]/)
-      .map(s => s.trim())
-      .filter(Boolean)
-  ));
-}
-
-function getExistingTraitNameSet() {
-  const set = new Set();
-  if (typeof TRAITS_LIST !== 'undefined' && Array.isArray(TRAITS_LIST)) {
-    TRAITS_LIST.forEach(t => {
-      const n = String(t?.name ?? t?.n ?? '').trim();
-      if (n) set.add(n);
-    });
-  }
-  return set;
-}
-
-function getExistingSkillNameSet() {
-  const set = new Set();
-  if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
-    SKILL_TREES.forEach(sk => {
-      const n = String(sk?.name ?? sk?.n ?? '').trim();
-      if (n) set.add(n);
-    });
-  }
-  return set;
-}
-
-function syncNewTraitSkillDetailBoxes() {
-  const traitBox = document.getElementById('cm-new-traits-box');
-  const traitFields = document.getElementById('cm-new-traits-fields');
-  const skillBox = document.getElementById('cm-new-skills-box');
-  const skillFields = document.getElementById('cm-new-skills-fields');
-
-  const traitTokens = parseCommaSeparatedTokens(document.getElementById('cm-traits')?.value);
-  const existingTraits = getExistingTraitNameSet();
-  const newTraitNames = traitTokens.filter(name => !existingTraits.has(name));
-
-  if (traitBox && traitFields) {
-    if (newTraitNames.length === 0) {
-      traitBox.classList.add('hidden');
-      traitFields.innerHTML = '';
-    } else {
-      const prevDescMap = new Map();
-      traitFields.querySelectorAll('[data-new-trait-name]').forEach(el => {
-        prevDescMap.set(el.getAttribute('data-new-trait-name'), el.value);
-      });
-
-      traitBox.classList.remove('hidden');
-      traitFields.innerHTML = newTraitNames.map(name => {
-        const prevVal = prevDescMap.get(name) ?? '';
-        return `
-          <div class="p-2 rounded bg-white border border-emerald-200 space-y-1">
-            <div class="font-semibold text-slate-800">新規特性: ${escapeHtmlAttr(name)}</div>
-            <input
-              type="text"
-              data-new-trait-name="${escapeHtmlAttr(name)}"
-              value="${escapeHtmlAttr(prevVal)}"
-              placeholder="効果・説明を入力（任意）"
-              class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
-            />
-          </div>
-        `;
-      }).join('');
-    }
-  }
-
-  const skillTokens = parseCommaSeparatedTokens(document.getElementById('cm-skills')?.value);
-  const existingSkills = getExistingSkillNameSet();
-  const newSkillNames = skillTokens.filter(name => !existingSkills.has(name));
-
-  if (skillBox && skillFields) {
-    if (newSkillNames.length === 0) {
-      skillBox.classList.add('hidden');
-      skillFields.innerHTML = '';
-    } else {
-      const prevLineupMap = new Map();
-      skillFields.querySelectorAll('[data-new-skill-name]').forEach(el => {
-        prevLineupMap.set(el.getAttribute('data-new-skill-name'), el.value);
-      });
-
-      skillBox.classList.remove('hidden');
-      skillFields.innerHTML = newSkillNames.map(name => {
-        const prevVal = prevLineupMap.get(name) ?? '';
-        return `
-          <div class="p-2 rounded bg-white border border-indigo-200 space-y-1">
-            <div class="font-semibold text-slate-800">新規スキル: ${escapeHtmlAttr(name)}</div>
-            <textarea
-              rows="3"
-              data-new-skill-name="${escapeHtmlAttr(name)}"
-              placeholder="1行につき「項目名_必要SP」（例: メラ_3）"
-              class="w-full p-2 text-xs font-mono border border-slate-300 rounded bg-white"
-            >${escapeHtmlAttr(prevVal)}</textarea>
-          </div>
-        `;
-      }).join('');
-    }
-  }
-}
-
-function parseSkillLineupText(rawText) {
-  return String(rawText || '')
-    .split(/\r?\n/)
-    .map(line => line.trim())
-    .filter(Boolean)
-    .map(line => {
-      const parts = line.split('_');
-      if (parts.length >= 2) {
-        const sp = Number(parts.pop());
-        const itemName = parts.join('_').trim();
-        return { name: itemName, sp: Number.isFinite(sp) ? sp : 0 };
-      }
-      return { name: line, sp: 0 };
-    })
-    .filter(item => item.name);
-}
+		function parseCommaSeparatedTokens(raw) {
+		  return Array.from(new Set(
+		    String(raw || '')
+		      .split(/[,、，]/)
+		      .map(s => s.trim())
+		      .filter(Boolean)
+		  ));
+		}
+		
+		function getExistingTraitNameSet() {
+		  const set = new Set();
+		  if (typeof TRAITS_LIST !== 'undefined' && Array.isArray(TRAITS_LIST)) {
+		    TRAITS_LIST.forEach(t => {
+		      const n = String(t?.name ?? t?.n ?? '').trim();
+		      if (n) set.add(n);
+		    });
+		  }
+		  return set;
+		}
+		
+		function getExistingSkillNameSet() {
+		  const set = new Set();
+		  if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		    SKILL_TREES.forEach(sk => {
+		      const n = String(sk?.name ?? sk?.n ?? '').trim();
+		      if (n) set.add(n);
+		    });
+		  }
+		  return set;
+		}
+		
+		function syncNewTraitSkillDetailBoxes() {
+		  const traitBox = document.getElementById('cm-new-traits-box');
+		  const traitFields = document.getElementById('cm-new-traits-fields');
+		  const skillBox = document.getElementById('cm-new-skills-box');
+		  const skillFields = document.getElementById('cm-new-skills-fields');
+		
+		  const traitTokens = parseCommaSeparatedTokens(document.getElementById('cm-traits')?.value);
+		  const existingTraits = getExistingTraitNameSet();
+		  const newTraitNames = traitTokens.filter(name => !existingTraits.has(name));
+		
+		  if (traitBox && traitFields) {
+		    if (newTraitNames.length === 0) {
+		      traitBox.classList.add('hidden');
+		      traitFields.innerHTML = '';
+		    } else {
+		      const prevDescMap = new Map();
+		      traitFields.querySelectorAll('[data-new-trait-name]').forEach(el => {
+		        prevDescMap.set(el.getAttribute('data-new-trait-name'), el.value);
+		      });
+		
+		      traitBox.classList.remove('hidden');
+		      traitFields.innerHTML = newTraitNames.map(name => {
+		        const prevVal = prevDescMap.get(name) ?? '';
+		        return `
+		          <div class="p-2 rounded bg-white border border-emerald-200 space-y-1">
+		            <div class="font-semibold text-slate-800">新規特性: ${escapeHtmlAttr(name)}</div>
+		            <input
+		              type="text"
+		              data-new-trait-name="${escapeHtmlAttr(name)}"
+		              value="${escapeHtmlAttr(prevVal)}"
+		              placeholder="効果・説明を入力（任意）"
+		              class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+		            />
+		          </div>
+		        `;
+		      }).join('');
+		    }
+		  }
+		
+		  const skillTokens = parseCommaSeparatedTokens(document.getElementById('cm-skills')?.value);
+		  const existingSkills = getExistingSkillNameSet();
+		  const newSkillNames = skillTokens.filter(name => !existingSkills.has(name));
+		
+		  if (skillBox && skillFields) {
+		    if (newSkillNames.length === 0) {
+		      skillBox.classList.add('hidden');
+		      skillFields.innerHTML = '';
+		    } else {
+		      const prevLineupMap = new Map();
+		      skillFields.querySelectorAll('[data-new-skill-name]').forEach(el => {
+		        prevLineupMap.set(el.getAttribute('data-new-skill-name'), el.value);
+		      });
+		
+		      skillBox.classList.remove('hidden');
+		      skillFields.innerHTML = newSkillNames.map(name => {
+		        const prevVal = prevLineupMap.get(name) ?? '';
+		        return `
+		          <div class="p-2 rounded bg-white border border-indigo-200 space-y-1">
+		            <div class="font-semibold text-slate-800">新規スキル: ${escapeHtmlAttr(name)}</div>
+		            <textarea
+		              rows="3"
+		              data-new-skill-name="${escapeHtmlAttr(name)}"
+		              placeholder="1行につき「項目名_必要SP」（例: メラ_3）"
+		              class="w-full p-2 text-xs font-mono border border-slate-300 rounded bg-white"
+		            >${escapeHtmlAttr(prevVal)}</textarea>
+		          </div>
+		        `;
+		      }).join('');
+		    }
+		  }
+		}
+		
+		function parseSkillLineupText(rawText) {
+		  return String(rawText || '')
+		    .split(/\r?\n/)
+		    .map(line => line.trim())
+		    .filter(Boolean)
+		    .map(line => {
+		      const parts = line.split('_');
+		      if (parts.length >= 2) {
+		        const sp = Number(parts.pop());
+		        const itemName = parts.join('_').trim();
+		        return { name: itemName, sp: Number.isFinite(sp) ? sp : 0 };
+		      }
+		      return { name: line, sp: 0 };
+		    })
+		    .filter(item => item.name);
+		}
 
 		async function saveNewTraitsAndSkillsFromMonsterModal() {
 		  const traitInputs = Array.from(document.querySelectorAll('#cm-new-traits-fields [data-new-trait-name]'));
@@ -11958,31 +11958,95 @@ function parseSkillLineupText(rawText) {
 		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
 		}
 
-	  	function refreshAllEntrySelectDropdowns() {
-		  // 1. モンスター追加モーダルの「既存特性」プルダウン
+		function escapeAttrValue(str) {
+		  return String(str ?? '')
+		    .replace(/&/g, '&amp;')
+		    .replace(/"/g, '&quot;')
+		    .replace(/'/g, '&#39;')
+		    .replace(/</g, '&lt;')
+		    .replace(/>/g, '&gt;');
+		}
+		
+		function extractNamesFromArray(arr) {
+		  if (!Array.isArray(arr)) return [];
+		  return arr
+		    .map(item => {
+		      if (typeof item === 'string') return item.trim();
+		      if (item && typeof item === 'object') {
+		        return String(item.name ?? item.n ?? item.title ?? '').trim();
+		      }
+		      return '';
+		    })
+		    .filter(Boolean);
+		}
+		
+		function collectTraitOptions() {
+		  const set = new Set();
+		  if (typeof TRAITS_LIST !== 'undefined') {
+		    extractNamesFromArray(TRAITS_LIST).forEach(n => set.add(n));
+		  }
+		  if (typeof CATALOG_MONSTERS !== 'undefined' && Array.isArray(CATALOG_MONSTERS)) {
+		    CATALOG_MONSTERS.forEach(m => {
+		      extractNamesFromArray(m?.traits).forEach(n => set.add(n));
+		    });
+		  }
+		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+		}
+		
+		function collectSkillOptions() {
+		  const set = new Set();
+		  if (typeof SKILL_TREES !== 'undefined') {
+		    extractNamesFromArray(SKILL_TREES).forEach(n => set.add(n));
+		  }
+		  if (typeof CATALOG_MONSTERS !== 'undefined' && Array.isArray(CATALOG_MONSTERS)) {
+		    CATALOG_MONSTERS.forEach(m => {
+		      extractNamesFromArray(m?.skills).forEach(n => set.add(n));
+		    });
+		  }
+		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+		}
+		
+		function collectTokugiOptions() {
+		  const set = new Set();
+		  if (typeof TOKUGI_LIST !== 'undefined') {
+		    extractNamesFromArray(TOKUGI_LIST).forEach(n => set.add(n));
+		  }
+		  if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		    SKILL_TREES.forEach(sk => {
+		      extractNamesFromArray(sk?.items).forEach(n => set.add(n));
+		      extractNamesFromArray(sk?.tokugis).forEach(n => set.add(n));
+		    });
+		  }
+		  if (typeof ecPendingNewTokugis !== 'undefined' && ecPendingNewTokugis instanceof Map) {
+		    ecPendingNewTokugis.forEach((_, name) => {
+		      if (String(name).trim()) set.add(String(name).trim());
+		    });
+		  }
+		  return Array.from(set).sort((a, b) => a.localeCompare(b, 'ja'));
+		}
+		
+		function refreshAllEntrySelectDropdowns() {
 		  const traitSelect = document.getElementById('cm-trait-select');
 		  if (traitSelect) {
 		    const prev = traitSelect.value;
-		    const traits = collectAllTraitNames();
+		    const traits = collectTraitOptions();
 		    traitSelect.innerHTML =
 		      '<option value="">既存特性を選択...</option>' +
-		      traits.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		      traits.map(name => `<option value="${escapeAttrValue(name)}">${escapeAttrValue(name)}</option>`).join('');
 		    traitSelect.value = prev && traits.includes(prev) ? prev : '';
 		  }
 		
-		  // 2. モンスター追加モーダルの「既存スキル」プルダウン
 		  const skillSelect = document.getElementById('cm-skill-select');
 		  if (skillSelect) {
 		    const prev = skillSelect.value;
-		    const skills = collectAllSkillNames();
+		    const skills = collectSkillOptions();
 		    skillSelect.innerHTML =
 		      '<option value="">既存スキルを選択...</option>' +
-		      skills.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		      skills.map(name => `<option value="${escapeAttrValue(name)}">${escapeAttrValue(name)}</option>`).join('');
 		    skillSelect.value = prev && skills.includes(prev) ? prev : '';
 		  }
 		
-		  // 3. スキル追加モーダルの「既存特技」プルダウン（#ec-sf-tokugi-select / #sf-tokugi-select 両対応）
-		  const tokugis = collectAllTokugiNames();
+		  const tokugis = collectTokugiOptions();
 		  ['ec-sf-tokugi-select', 'sf-tokugi-select'].forEach(id => {
 		    const tkSelect = document.getElementById(id);
 		    if (!tkSelect) return;
@@ -11990,9 +12054,20 @@ function parseSkillLineupText(rawText) {
 		    tkSelect.innerHTML =
 		      '<option value="">既存特技を選択...</option>' +
 		      '<option value="__NEW_TOKUGI__">＋ 新規特技を作成...</option>' +
-		      tokugis.map(name => `<option value="${escapeHtmlAttr(name)}">${escapeHtmlAttr(name)}</option>`).join('');
+		      tokugis.map(name => `<option value="${escapeAttrValue(name)}">${escapeAttrValue(name)}</option>`).join('');
 		    tkSelect.value = prev && (prev === '__NEW_TOKUGI__' || tokugis.includes(prev)) ? prev : '';
 		  });
+		}
+		
+		function populateMonsterModalTraitAndSkillSelects() {
+		  refreshAllEntrySelectDropdowns();
+		}
+		
+		function populateEcSkillTokugiSelect() {
+		  refreshAllEntrySelectDropdowns();
+		  if (typeof handleEcSkillTokugiSelectChange === 'function') {
+		    handleEcSkillTokugiSelectChange();
+		  }
 		}
   </script>
 </body>
