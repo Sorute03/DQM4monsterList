@@ -11726,6 +11726,222 @@
 		}
 	  
 		
+		function escapeDetailAttr(str) {
+		  return String(str ?? '')
+		    .replace(/&/g, '&amp;')
+		    .replace(/"/g, '&quot;')
+		    .replace(/'/g, '&#39;')
+		    .replace(/</g, '&lt;')
+		    .replace(/>/g, '&gt;');
+		}
+		
+		function getTraitNameLookupSet() {
+		  const set = new Set();
+		  if (typeof TRAITS_LIST !== 'undefined' && Array.isArray(TRAITS_LIST)) {
+		    TRAITS_LIST.forEach(t => {
+		      const name = typeof t === 'string' ? t.trim() : String(t?.name ?? t?.n ?? '').trim();
+		      if (name) set.add(name);
+		    });
+		  }
+		  return set;
+		}
+		
+		function getSkillNameLookupSet() {
+		  const set = new Set();
+		  if (typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		    SKILL_TREES.forEach(sk => {
+		      const name = typeof sk === 'string' ? sk.trim() : String(sk?.name ?? sk?.n ?? '').trim();
+		      if (name) set.add(name);
+		    });
+		  }
+		  return set;
+		}
+		
+		function parseDetailTokens(raw) {
+		  return Array.from(new Set(
+		    String(raw || '')
+		      .split(/[,、，]/)
+		      .map(s => s.trim())
+		      .filter(Boolean)
+		  ));
+		}
+		
+		function parseSkillItemLines(rawText) {
+		  return String(rawText || '')
+		    .split(/\r?\n/)
+		    .map(line => line.trim())
+		    .filter(Boolean)
+		    .map(line => {
+		      const parts = line.split('_');
+		      if (parts.length >= 2) {
+		        const sp = Number(parts.pop());
+		        const name = parts.join('_').trim();
+		        return { name, sp: Number.isFinite(sp) ? sp : 0 };
+		      }
+		      return { name: line, sp: 0 };
+		    })
+		    .filter(it => it.name);
+		}
+		
+		function syncNewTraitSkillDetailBoxes() {
+		  const traitBox = document.getElementById('cm-new-traits-box');
+		  const traitFields = document.getElementById('cm-new-traits-fields');
+		  const skillBox = document.getElementById('cm-new-skills-box');
+		  const skillFields = document.getElementById('cm-new-skills-fields');
+		
+		  const traitTokens = parseDetailTokens(document.getElementById('cm-traits')?.value);
+		  const existingTraits = getTraitNameLookupSet();
+		  const newTraitNames = traitTokens.filter(name => !existingTraits.has(name));
+		
+		  if (traitBox && traitFields) {
+		    if (newTraitNames.length === 0) {
+		      traitBox.classList.add('hidden');
+		      traitFields.innerHTML = '';
+		    } else {
+		      const prevMap = new Map();
+		      traitFields.querySelectorAll('[data-new-trait-name]').forEach(el => {
+		        prevMap.set(el.getAttribute('data-new-trait-name'), el.value);
+		      });
+		
+		      traitBox.classList.remove('hidden');
+		      traitFields.innerHTML = newTraitNames.map(name => {
+		        const prevVal = prevMap.get(name) ?? '';
+		        return `
+		          <div class="p-2 rounded bg-white border border-emerald-200 space-y-1">
+		            <div class="font-semibold text-slate-800">新規特性: ${escapeDetailAttr(name)}</div>
+		            <input
+		              type="text"
+		              data-new-trait-name="${escapeDetailAttr(name)}"
+		              value="${escapeDetailAttr(prevVal)}"
+		              placeholder="効果・説明を入力（任意）"
+		              class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white"
+		            />
+		          </div>
+		        `;
+		      }).join('');
+		    }
+		  }
+		
+		  const skillTokens = parseDetailTokens(document.getElementById('cm-skills')?.value);
+		  const existingSkills = getSkillNameLookupSet();
+		  const newSkillNames = skillTokens.filter(name => !existingSkills.has(name));
+		
+		  if (skillBox && skillFields) {
+		    if (newSkillNames.length === 0) {
+		      skillBox.classList.add('hidden');
+		      skillFields.innerHTML = '';
+		    } else {
+		      const prevMap = new Map();
+		      skillFields.querySelectorAll('[data-new-skill-name]').forEach(el => {
+		        prevMap.set(el.getAttribute('data-new-skill-name'), el.value);
+		      });
+		
+		      skillBox.classList.remove('hidden');
+		      skillFields.innerHTML = newSkillNames.map(name => {
+		        const prevVal = prevMap.get(name) ?? '';
+		        return `
+		          <div class="p-2 rounded bg-white border border-indigo-200 space-y-1">
+		            <div class="font-semibold text-slate-800">新規スキル: ${escapeDetailAttr(name)}</div>
+		            <textarea
+		              rows="3"
+		              data-new-skill-name="${escapeDetailAttr(name)}"
+		              placeholder="1行につき「項目名_必要SP」（例: メラ_3）"
+		              class="w-full p-2 text-xs font-mono border border-slate-300 rounded bg-white"
+		            >${escapeDetailAttr(prevVal)}</textarea>
+		          </div>
+		        `;
+		      }).join('');
+		    }
+		  }
+		}
+		
+		async function saveNewTraitsAndSkillsFromMonsterModal() {
+		  const traitInputs = Array.from(document.querySelectorAll('#cm-new-traits-fields [data-new-trait-name]'));
+		  const skillInputs = Array.from(document.querySelectorAll('#cm-new-skills-fields [data-new-skill-name]'));
+		
+		  let updatedTraits = false;
+		  if (traitInputs.length > 0 && typeof idbGet === 'function' && typeof idbSet === 'function') {
+		    const customTraits = await idbGet('custom_traits', []);
+		    const list = Array.isArray(customTraits) ? [...customTraits] : [];
+		
+		    traitInputs.forEach(input => {
+		      const name = String(input.getAttribute('data-new-trait-name') || '').trim();
+		      const description = String(input.value || '').trim();
+		      if (!name) return;
+		
+		      const idx = list.findIndex(item => String(item?.name ?? item?.n ?? '').trim() === name);
+		      const entry = {
+		        id: idx >= 0 && list[idx].id ? list[idx].id : `custom-trait-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+		        name,
+		        description,
+		        isCustom: true
+		      };
+		      if (idx >= 0) list[idx] = { ...list[idx], ...entry };
+		      else list.push(entry);
+		      updatedTraits = true;
+		    });
+		
+		    if (updatedTraits) {
+		      await idbSet('custom_traits', list);
+		    }
+		  }
+		
+		  let updatedSkills = false;
+		  if (skillInputs.length > 0 && typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES)) {
+		    skillInputs.forEach(input => {
+		      const name = String(input.getAttribute('data-new-skill-name') || '').trim();
+		      const items = parseSkillItemLines(input.value);
+		      if (!name) return;
+		
+		      const idx = SKILL_TREES.findIndex(sk => String(sk?.name ?? sk?.n ?? '').trim() === name);
+		      const newSkill = {
+		        id: idx >= 0 && SKILL_TREES[idx].id ? SKILL_TREES[idx].id : `custom-skill-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+		        name,
+		        items,
+		        isCustom: true
+		      };
+		      if (idx >= 0) SKILL_TREES[idx] = { ...SKILL_TREES[idx], ...newSkill };
+		      else SKILL_TREES.push(newSkill);
+		      updatedSkills = true;
+		    });
+		
+		    if (updatedSkills && typeof idbGet === 'function' && typeof idbSet === 'function') {
+		      const customSkills = await idbGet('custom_skills', []);
+		      const map = new Map();
+		      (Array.isArray(customSkills) ? customSkills : []).forEach(sk => {
+		        const k = String(sk?.name ?? sk?.n ?? '').trim();
+		        if (k) map.set(k, sk);
+		      });
+		      SKILL_TREES.filter(sk => sk.isCustom).forEach(sk => {
+		        const k = String(sk?.name ?? sk?.n ?? '').trim();
+		        if (k) map.set(k, sk);
+		      });
+		      await idbSet('custom_skills', Array.from(map.values()));
+		    }
+		  }
+		
+		  if (updatedTraits || updatedSkills) {
+		    if (typeof rebuildTraitsAndTokugis === 'function') await rebuildTraitsAndTokugis();
+		    if (typeof refreshAllEntrySelectDropdowns === 'function') refreshAllEntrySelectDropdowns();
+		    if (typeof populateSkillTokugiFilterOptions === 'function') populateSkillTokugiFilterOptions();
+		    if (typeof renderSkillDictionary === 'function') renderSkillDictionary();
+		    if (typeof renderTraitsAndTokugisManage === 'function') renderTraitsAndTokugisManage();
+		  }
+		}
+		
+		// モーダルを開いた際やフォーカス時にベースモンスタープルダウンも最新化
+		document.addEventListener('DOMContentLoaded', () => {
+		  if (typeof populateMonsterBaseSelect === 'function') {
+		    populateMonsterBaseSelect();
+		  }
+		  const baseSel = document.getElementById('cm-base-monster-select');
+		  if (baseSel && typeof populateMonsterBaseSelect === 'function') {
+		    baseSel.addEventListener('focus', populateMonsterBaseSelect);
+		    baseSel.addEventListener('pointerdown', populateMonsterBaseSelect);
+		  }
+		});
+	  
+				  
 		refreshAllEntrySelectDropdowns();
   </script>
 </body>
