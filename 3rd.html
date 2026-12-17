@@ -12210,7 +12210,1398 @@
 		    renderBreedCalcSavedList();
 		  }
 		  return BREED_CALC_MONSTERS;
-		}	  
+		}
+
+		//シミュレーション関連
+	  	// ============================================================================
+		// 1. 技・回復・状態異常・耐性 定数テーブル
+		// ============================================================================
+		const DQM4_MOVE_SPECS = {
+		  // 斬撃・多段物理
+		  'こうげき': { type: 'phys', elem: 'slash', hits: [1, 1], mult: 1.0 },
+		  'かえん斬り': { type: 'phys', elem: 'fire', hits: [1, 1], mult: 1.1 },
+		  'しんくう斬り': { type: 'phys', elem: 'wind', hits: [1, 1], mult: 1.1 },
+		  'ひょうけつ斬り': { type: 'phys', elem: 'ice', hits: [1, 1], mult: 1.1 },
+		  'いなずま斬り': { type: 'phys', elem: 'thunder', hits: [1, 1], mult: 1.1 },
+		  '蒼天魔斬': { type: 'phys', elem: 'slash', hits: [1, 1], mult: 1.3 },
+		  'アンカーナックル': { type: 'phys', elem: 'slash', hits: [1, 1], mult: 1.5 },
+		  'しっぷうづき': { type: 'phys', elem: 'slash', hits: [1, 1], mult: 0.4, priority: 2 },
+		  'ミラクルソード': { type: 'phys', elem: 'slash', hits: [1, 1], mult: 0.9, drainRatio: 0.5, drainCap: 200 },
+		  'はやぶさ斬り': { type: 'phys', elem: 'slash', hits: [2, 2], mult: 0.75, hitCap: 500 },
+		  'ウィングブロウ': { type: 'phys', elem: 'wind', hits: [2, 2], mult: 0.75, hitCap: 500 },
+		  'ばくれつけん': { type: 'phys', elem: 'slash', hits: [4, 4], mult: 0.375, hitCap: 250 },
+		  '氷結らんげき': { type: 'phys', elem: 'ice', hits: [4, 4], mult: 0.375, hitCap: 250 },
+		  'つるぎのまい': { type: 'phys', elem: 'slash', hits: [3, 7], mult: 0.3, hitCap: 200 },
+		  'シャイニングボウ': { type: 'phys', elem: 'light', hits: [4, 12], mult: 0.1875, hitCap: 125 },
+		  'さみだれ斬り': { type: 'phys', elem: 'slash', hits: [1, 1], mult: 1.0, scope: 'all_enemies' },
+		  '灼熱斬': { type: 'phys', elem: 'fire', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  '海波斬': { type: 'phys', elem: 'water', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  '空裂斬': { type: 'phys', elem: 'wind', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  '大地斬': { type: 'phys', elem: 'earth', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  '閃光斬': { type: 'phys', elem: 'light', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  '暗黒斬': { type: 'phys', elem: 'dark', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  'キングダムソード': { type: 'phys', elem: 'light', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		  'フリーズブレード': { type: 'phys', elem: 'ice', hits: [1, 1], mult: 1.2, scope: 'all_enemies' },
+		
+		  // 攻撃呪文（かしこさ線形補間）
+		  'メラ': { type: 'spell', elem: 'fire', minWis: 50, maxWis: 499, minDmg: 15, maxDmg: 115 },
+		  'メラミ': { type: 'spell', elem: 'fire', minWis: 100, maxWis: 699, minDmg: 90, maxDmg: 220 },
+		  'メラゾーマ': { type: 'spell', elem: 'fire', minWis: 250, maxWis: 999, minDmg: 180, maxDmg: 380 },
+		  'メラガイアー': { type: 'spell', elem: 'fire', minWis: 500, maxWis: 3999, minDmg: 340, maxDmg: 990 },
+		  'ザバ': { type: 'spell', elem: 'water', minWis: 50, maxWis: 499, minDmg: 20, maxDmg: 110 },
+		  'ザバラ': { type: 'spell', elem: 'water', minWis: 100, maxWis: 699, minDmg: 85, maxDmg: 225 },
+		  'ザバラーン': { type: 'spell', elem: 'water', minWis: 250, maxWis: 999, minDmg: 170, maxDmg: 360 },
+		  'ザバトローム': { type: 'spell', elem: 'water', minWis: 500, maxWis: 3999, minDmg: 350, maxDmg: 970 },
+		  'ヒャド': { type: 'spell', elem: 'ice', minWis: 50, maxWis: 499, minDmg: 25, maxDmg: 125 },
+		  'ヒャダルコ': { type: 'spell', elem: 'ice', minWis: 100, maxWis: 699, minDmg: 40, maxDmg: 160, scope: 'all_enemies' },
+		  'マヒャド': { type: 'spell', elem: 'ice', minWis: 250, maxWis: 999, minDmg: 120, maxDmg: 220, scope: 'all_enemies' },
+		  'マヒャデドス': { type: 'spell', elem: 'ice', minWis: 500, maxWis: 3999, minDmg: 290, maxDmg: 770, scope: 'all_enemies' },
+		  'デイン': { type: 'spell', elem: 'thunder', minWis: 50, maxWis: 499, minDmg: 15, maxDmg: 135 },
+		  'ライデイン': { type: 'spell', elem: 'thunder', minWis: 100, maxWis: 699, minDmg: 35, maxDmg: 165, scope: 'all_enemies' },
+		  'ギガデイン': { type: 'spell', elem: 'thunder', minWis: 250, maxWis: 999, minDmg: 110, maxDmg: 230, scope: 'all_enemies' },
+		  'ジゴデイン': { type: 'spell', elem: 'thunder', minWis: 500, maxWis: 3999, minDmg: 260, maxDmg: 800, scope: 'all_enemies' },
+		  'ドルマ': { type: 'spell', elem: 'dark', minWis: 50, maxWis: 499, minDmg: 25, maxDmg: 140 },
+		  'ドルクマ': { type: 'spell', elem: 'dark', minWis: 100, maxWis: 699, minDmg: 70, maxDmg: 230 },
+		  'ドルモーア': { type: 'spell', elem: 'dark', minWis: 250, maxWis: 999, minDmg: 155, maxDmg: 345 },
+		  'ドルマドン': { type: 'spell', elem: 'dark', minWis: 500, maxWis: 3999, minDmg: 325, maxDmg: 980 },
+		  'バギ': { type: 'spell', elem: 'wind', minWis: 50, maxWis: 499, minDmg: 15, maxDmg: 75, scope: 'all_enemies' },
+		  'バギマ': { type: 'spell', elem: 'wind', minWis: 100, maxWis: 699, minDmg: 40, maxDmg: 150, scope: 'all_enemies' },
+		  'バギクロス': { type: 'spell', elem: 'wind', minWis: 250, maxWis: 999, minDmg: 120, maxDmg: 220, scope: 'all_enemies' },
+		  'バギムーチョ': { type: 'spell', elem: 'wind', minWis: 500, maxWis: 3999, minDmg: 270, maxDmg: 750, scope: 'all_enemies' },
+		  'ジバリア': { type: 'spell', elem: 'earth', minWis: 50, maxWis: 499, minDmg: 25, maxDmg: 85, scope: 'all_enemies' },
+		  'ジバリカ': { type: 'spell', elem: 'earth', minWis: 100, maxWis: 699, minDmg: 50, maxDmg: 160, scope: 'all_enemies' },
+		  'ジバリーナ': { type: 'spell', elem: 'earth', minWis: 250, maxWis: 999, minDmg: 130, maxDmg: 230, scope: 'all_enemies' },
+		  'ジバルンバ': { type: 'spell', elem: 'earth', minWis: 500, maxWis: 3999, minDmg: 240, maxDmg: 720, scope: 'all_enemies' },
+		  'イオ': { type: 'spell', elem: 'explosion', minWis: 50, maxWis: 499, minDmg: 20, maxDmg: 80, scope: 'all_enemies' },
+		  'イオラ': { type: 'spell', elem: 'explosion', minWis: 100, maxWis: 699, minDmg: 60, maxDmg: 160, scope: 'all_enemies' },
+		  'イオナズン': { type: 'spell', elem: 'explosion', minWis: 250, maxWis: 999, minDmg: 120, maxDmg: 240, scope: 'all_enemies' },
+		  'イオグランデ': { type: 'spell', elem: 'explosion', minWis: 500, maxWis: 3999, minDmg: 300, maxDmg: 790, scope: 'all_enemies' },
+		  'ギラ': { type: 'spell', elem: 'light', minWis: 50, maxWis: 499, minDmg: 15, maxDmg: 75, scope: 'all_enemies' },
+		  'ベギラマ': { type: 'spell', elem: 'light', minWis: 100, maxWis: 699, minDmg: 30, maxDmg: 150, scope: 'all_enemies' },
+		  'ベギラゴン': { type: 'spell', elem: 'light', minWis: 250, maxWis: 999, minDmg: 100, maxDmg: 220, scope: 'all_enemies' },
+		  'ギラグレイド': { type: 'spell', elem: 'light', minWis: 500, maxWis: 3999, minDmg: 280, maxDmg: 770, scope: 'all_enemies' },
+		
+		  // ブレス・体技・レベル/能力値依存技
+		  '火の息': { type: 'breath', elem: 'fire', minDmg: 8, maxDmg: 18, scope: 'all_enemies' },
+		  '火炎の息': { type: 'breath', elem: 'fire', minDmg: 31, maxDmg: 43, scope: 'all_enemies' },
+		  'はげしい炎': { type: 'breath', elem: 'fire', minDmg: 72, maxDmg: 93, scope: 'all_enemies' },
+		  'しゃくねつ': { type: 'breath', elem: 'fire', minDmg: 180, maxDmg: 216, scope: 'all_enemies' },
+		  '煉獄火炎': { type: 'breath', elem: 'fire', minDmg: 220, maxDmg: 260, scope: 'all_enemies' },
+		  'つめたい息': { type: 'breath', elem: 'ice', minDmg: 16, maxDmg: 22, scope: 'all_enemies' },
+		  'こおりの息': { type: 'breath', elem: 'ice', minDmg: 37, maxDmg: 48, scope: 'all_enemies' },
+		  'こごえる吹雪': { type: 'breath', elem: 'ice', minDmg: 86, maxDmg: 103, scope: 'all_enemies' },
+		  'かがやく息': { type: 'breath', elem: 'ice', minDmg: 198, maxDmg: 217, scope: 'all_enemies' },
+		  '絶対零度': { type: 'breath', elem: 'ice', minDmg: 220, maxDmg: 265, scope: 'all_enemies' },
+		  'サンドブレス': { type: 'breath', elem: 'earth', minDmg: 100, maxDmg: 180, scope: 'all_enemies' },
+		  'ひかりの息': { type: 'breath', elem: 'light', minDmg: 100, maxDmg: 180, scope: 'all_enemies' },
+		  'やみの息': { type: 'breath', elem: 'dark', minDmg: 100, maxDmg: 180, scope: 'all_enemies' },
+		  'ひばしら': { type: 'skill_range', elem: 'fire', minDmg: 30, maxDmg: 40 },
+		  'みずしぶき': { type: 'skill_range', elem: 'water', minDmg: 30, maxDmg: 40 },
+		  'ゆきだま': { type: 'skill_range', elem: 'ice', minDmg: 30, maxDmg: 40 },
+		  'いわなげ': { type: 'skill_range', elem: 'earth', minDmg: 30, maxDmg: 40 },
+		  'かまいたち': { type: 'skill_range', elem: 'wind', minDmg: 30, maxDmg: 50 },
+		  'マグマ': { type: 'skill_range', elem: 'fire', minDmg: 70, maxDmg: 85, scope: 'all_enemies' },
+		  'ギガブレイク': { type: 'level_range', elem: 'light', lvMult: 1, addMin: 160, addMax: 200, scope: 'all_enemies' },
+		  'ギガクロスブレイク': { type: 'level_range', elem: 'light', lvMult: 0.5, addMin: 70, addMax: 110, hits: [2, 2], scope: 'all_enemies' },
+		  'ダークブレイク': { type: 'level_range', elem: 'dark', lvMult: 0.5, addMin: 70, addMax: 110, hits: [2, 2], scope: 'all_enemies' },
+		  'しんくうは': { type: 'level_fixed', elem: 'wind', lvMult: 0.8, addBase: 40, scope: 'all_enemies' },
+		  'てっぽう水': { type: 'level_fixed', elem: 'water', lvMult: 0.8, addBase: 40, scope: 'all_enemies' },
+		  'じひびき': { type: 'level_fixed', elem: 'earth', lvMult: 0.8, addBase: 40, scope: 'all_enemies' },
+		  'いなずま': { type: 'level_fixed', elem: 'thunder', lvMult: 0.8, addBase: 40, scope: 'all_enemies' },
+		  'せいけんづき': { type: 'stat_atk_direct', elem: 'slash', atkMult: 0.5, skillMult: 1.2 },
+		  'まわしげり': { type: 'stat_atk_direct', elem: 'slash', atkMult: 0.5, skillMult: 0.5, scope: 'all_enemies' },
+		  'おうぎのまい': { type: 'stat_agi_multi', elem: 'slash', hits: [3, 4], agiMult: 0.5, skillMult: 0.2, hitCap: 285 },
+		  'マダンチョ': { type: 'mp_sacrifice', elem: 'explosion', mpMult: 1.5, cap: 300 }
+		};
+		
+		const HEAL_SPELL_SPECS = {
+		  'ホイミ': { kind: 'spell', mpCost: 3, scope: 'single', minWis: 50, maxWis: 299, minHeal: 30, maxHeal: 70 },
+		  'ベホイミ': { kind: 'spell', mpCost: 8, scope: 'single', minWis: 100, maxWis: 499, minHeal: 80, maxHeal: 215 },
+		  'ベホイム': { kind: 'spell', mpCost: 40, scope: 'single', minWis: 500, maxWis: 2500, minHeal: 300, maxHeal: 500 },
+		  'ベホマラー': { kind: 'spell', mpCost: 26, scope: 'all_allies', minWis: 250, maxWis: 2500, minHeal: 80, maxHeal: 300 }
+		};
+		
+		const NON_SPELL_HEAL_SPECS = {
+		  'ハッスルダンス': { kind: 'dance', mpCost: 0, scope: 'all_allies', minHits: 2, maxHits: 6 },
+		  'めいそう': { kind: 'meditate', mpCost: 0, scope: 'self', minHeal: 300, maxHeal: 400 }
+		};
+		
+		const STATUS_AILMENT_NAMES = new Set([
+		  '混乱', '眠り', 'マヒ', '休み', '毒', '猛毒', '即死',
+		  'ルカニ', 'ヘナトス', 'ボミエ', 'フール', 'マヌーサ', 'マホトーン', 'ヴェレ',
+		  'ラリホー', 'ラリホーマ', 'メダパニ', 'メダパーニャ',
+		  'シビー', 'シビリーニョ', 'ザキ',
+		  'すなけむり', 'まぶしい光', 'くちをふさぐ', '会心封じ', 'どくの息',
+		  'おたけび', 'あまい息', 'メダパニダンス', 'さそう踊り', 'なめまわし',
+		  'やけつく息', 'プレッシャー'
+		]);
+		
+		const AILMENT_TYPE_MAP = {
+		  'ラリホー': 'sleep', 'ラリホーマ': 'sleep', 'あまい息': 'sleep', 'さそう踊り': 'sleep',
+		  'メダパニ': 'confusion', 'メダパーニャ': 'confusion', 'メダパニダンス': 'confusion', 'なめまわし': 'confusion',
+		  'シビー': 'paralyze', 'シビリーニョ': 'paralyze', 'やけつく息': 'paralyze',
+		  'おたけび': 'rest', 'プレッシャー': 'rest',
+		  'どくの息': 'poison',
+		  'ザキ': 'instant_death',
+		  'ルカニ': 'def_down', 'ヘナトス': 'atk_down', 'ボミエ': 'agi_down', 'フール': 'res_down',
+		  'マヌーサ': 'blind', 'まぶしい光': 'blind',
+		  'くちをふさぐ': 'seal_breath_spell', 'マホトーン': 'seal_spell', 'ヴェレ': 'seal_all',
+		  '会心封じ': 'seal_crit'
+		};
+		
+		const EXTRA_AILMENT_SPECS = {
+		  '煉獄火炎': { ailmentKey: 'rest', baseRate: 20, isFixedRate: true },
+		  '絶対零度': { ailmentKey: 'rest', baseRate: 20, isFixedRate: true },
+		  'サンドブレス': { ailmentKey: 'blind', baseRate: 40, isFixedRate: true },
+		  'ひかりの息': { ailmentKey: 'confusion', baseRate: 20, isFixedRate: true },
+		  'やみの息': { ailmentKey: 'seal_spell', baseRate: 40, isFixedRate: true }
+		};
+		
+		// ============================================================================
+		// 2. 特性・能力段階・耐性・会心・暴走・回復 ヘルパー
+		// ============================================================================
+		function hasMonsterTrait(unit, traitName) {
+		  const traits = Array.isArray(unit?.traits) ? unit.traits : [];
+		  return traits.includes(traitName);
+		}
+		
+		function hasRecoveryKotsuTrait(unit) {
+		  const traits = Array.isArray(unit?.traits) ? unit.traits : [];
+		  return traits.some(t => String(t).includes('回復のコツ'));
+		}
+		
+		function isKnownHealActionName(name) {
+		  const n = String(name || '').trim();
+		  return Boolean(HEAL_SPELL_SPECS[n] || NON_SPELL_HEAL_SPECS[n]);
+		}
+		
+		function applyStageToStat(baseVal, stage, statKind = 'atk') {
+		  const val = Number(baseVal) || 0;
+		  const s = Math.max(-2, Math.min(2, Number(stage) || 0));
+		
+		  if (statKind === 'atk') {
+		    if (s === 2) return val * 1.5;
+		    if (s === 1) return val * 1.25;
+		    if (s === -1) return val * 0.75;
+		    if (s === -2) return val * 0.5;
+		    return val;
+		  }
+		
+		  if (statKind === 'def') {
+		    if (s === 2) return val * 1.8 + 16;
+		    if (s === 1) return val * 1.4 + 8;
+		    if (s === -1) return val * 0.6;
+		    if (s === -2) return val * 0.2;
+		    return val;
+		  }
+		
+		  if (s === 2) return val * 1.8;
+		  if (s === 1) return val * 1.4;
+		  if (s === -1) return val * 0.6;
+		  if (s === -2) return val * 0.2;
+		  return val;
+		}
+		
+		function getTurnTraitModifiers(unit, roundNum = 1) {
+		  const traits = Array.isArray(unit?.traits) ? unit.traits : [];
+		  const hp = Number(unit?.hp ?? unit?.stats?.hp ?? 0);
+		  const maxHp = Math.max(1, Number(unit?.maxHp ?? unit?.stats?.hp ?? 1));
+		  const isHalfOrLessHp = hp <= maxHp * 0.5;
+		
+		  let statMult = 1.0;
+		  if (traits.includes('秘めたるチカラ')) {
+		    if (roundNum >= 6) statMult = 1.5;
+		    else if (roundNum >= 3) statMult = 1.2;
+		  }
+		
+		  let rocketDmgMult = 1.0;
+		  if (traits.includes('ロケットスタート')) {
+		    rocketDmgMult = roundNum <= 3 ? 1.2 : 0.9;
+		  }
+		
+		  const fightingMult = traits.includes('ファイティングスピリット') ? 1.25 : 1.0;
+		  const fightingSpiritHpMult = (traits.includes('とうそうほんのう') && isHalfOrLessHp) ? 1.25 : 1.0;
+		  const defenseInstinctMult = (traits.includes('ぼうえいほんのう') && isHalfOrLessHp) ? 0.75 : 1.0;
+		  const hasBladeBody = traits.includes('やいばのボディ');
+		
+		  return {
+		    statMult,
+		    rocketDmgMult,
+		    fightingMult,
+		    fightingSpiritHpMult,
+		    defenseInstinctMult,
+		    hasBladeBody
+		  };
+		}
+		
+		function sanitizeResistRawValue(val) {
+		  const n = Number(val);
+		  if (!Number.isFinite(n)) return 0;
+		  if (n === 255) return 100;
+		  return n;
+		}
+		
+		function clampResistValue(val) {
+		  const n = sanitizeResistRawValue(val);
+		  return Math.max(-100, Math.min(200, n));
+		}
+		
+		function getEffectiveResistValue(defender, elemKey, opts = {}) {
+		  const defSize = defender?.size === 'L' ? 'L' : 'S';
+		  const resMap = defender?.resistsBySize?.[defSize] || defender?.resists || {};
+		  let val = sanitizeResistRawValue(resMap[elemKey] ?? 0);
+		
+		  const ailmentStatuses = new Set(['confusion', 'sleep', 'paralyze', 'rest', 'poison', 'instant_death']);
+		  if (defSize === 'L' && ailmentStatuses.has(elemKey)) {
+		    val += 50;
+		  }
+		
+		  if (opts.guardLevel === 'big') val += 25;
+		  else if (opts.guardLevel === 'small') val += 10;
+		
+		  if (opts.breakLevel === 'big') val -= 25;
+		  else if (opts.breakLevel === 'small' || opts.breakLevel === 'all') val -= 10;
+		
+		  if (opts.hasAllGuardBreak) val -= 10;
+		  if (opts.hasSuperKillerForTarget) val -= 10;
+		
+		  val -= Number(opts.brkDrop ?? 0);
+		  return clampResistValue(val);
+		}
+		
+		function getResistMultiplier(resistValue) {
+		  const clamped = clampResistValue(resistValue);
+		  return (100 - clamped) / 100;
+		}
+		
+		function resolveMultiElemResistMultiplier(defender, elems, opts = {}) {
+		  const list = Array.isArray(elems) && elems.length > 0 ? elems : ['slash'];
+		  let minResist = Infinity;
+		  list.forEach(el => {
+		    const r = getEffectiveResistValue(defender, el, opts);
+		    if (r < minResist) minResist = r;
+		  });
+		  const finalResist = Number.isFinite(minResist) ? minResist : 0;
+		  return {
+		    resistValue: finalResist,
+		    multiplier: getResistMultiplier(finalResist)
+		  };
+		}
+		
+		function getCriticalRatePercent(attacker, action = {}, opts = {}) {
+		  const name = String(action?.name || opts.moveName || '').trim();
+		  const type = action?.type || 'phys';
+		
+		  if (opts.isCritSealed || attacker?.isCritSealed) return 0;
+		  if (type === 'spell' || type === 'breath') return 0;
+		
+		  if (name === 'みなごろし') return 100;
+		  if (name === '魔神斬り') return 25;
+		  if ((opts.isConfused || attacker?.statusEffects?.confusion) && hasMonsterTrait(attacker, 'きょうせんし')) {
+		    return 100;
+		  }
+		
+		  const agiStage = Number(opts.agiStage ?? attacker?.agiStage ?? 0);
+		  const battleAgi = Math.max(0, applyStageToStat(Number(attacker?.stats?.agi) || 0, agiStage, 'agi'));
+		
+		  const traits = Array.isArray(attacker?.traits) ? attacker.traits : [];
+		  let upMult = 1;
+		  if (traits.includes('会心率アップ超')) upMult = 4;
+		  else if (traits.includes('会心率アップ大')) upMult = 3;
+		  else if (traits.includes('会心率アップ小')) upMult = 2;
+		
+		  let pinchMult = 1;
+		  if (traits.includes('ピンチで会心')) {
+		    const hp = Number(attacker?.hp ?? attacker?.stats?.hp ?? 0);
+		    const maxHp = Math.max(1, Number(attacker?.maxHp ?? attacker?.stats?.hp ?? 1));
+		    if (hp <= maxHp * 0.25) pinchMult = 8;
+		    else if (hp <= maxHp * 0.5) pinchMult = 6;
+		  }
+		
+		  const bareHandMult = (opts.hasAccessory === false || traits.includes('徒手空拳')) ? 2 : 1;
+		  const rate = (battleAgi / 250) * upMult * pinchMult * bareHandMult;
+		  return Math.max(0, Math.min(100, rate));
+		}
+		
+		function getSpellWildRatePercent(attacker, action = {}, opts = {}) {
+		  const type = action?.type || 'phys';
+		  if (type !== 'spell') return 0;
+		
+		  const wisStage = Number(opts.wisStage ?? attacker?.wisStage ?? 0);
+		  const battleWis = Math.max(0, applyStageToStat(Number(attacker?.stats?.wis) || 0, wisStage, 'wis'));
+		
+		  const traits = Array.isArray(attacker?.traits) ? attacker.traits : [];
+		  let upMult = 1;
+		  if (traits.includes('魔力暴走率アップ超')) upMult = 4;
+		  else if (traits.includes('魔力暴走率アップ大')) upMult = 3;
+		  else if (traits.includes('魔力暴走率アップ小')) upMult = 2;
+		
+		  let pinchMult = 1;
+		  if (traits.includes('ピンチで魔力暴走')) {
+		    const hp = Number(attacker?.hp ?? attacker?.stats?.hp ?? 0);
+		    const maxHp = Math.max(1, Number(attacker?.maxHp ?? attacker?.stats?.hp ?? 1));
+		    if (hp <= maxHp * 0.25) pinchMult = 8;
+		    else if (hp <= maxHp * 0.5) pinchMult = 6;
+		  }
+		
+		  const bareHandMult = (opts.hasAccessory === false || traits.includes('徒手空拳')) ? 2 : 1;
+		  const rate = (battleWis / 200) * upMult * pinchMult * bareHandMult;
+		  return Math.max(0, Math.min(100, rate));
+		}
+		
+		function calcBaseHealAmount(actor, actionName, opts = {}) {
+		  const name = String(actionName || '').trim();
+		  const wis = Math.max(0, Number(actor?.stats?.wis ?? 0));
+		  const level = Math.max(1, Number(actor?.level ?? opts.level ?? 50));
+		  const coOpScale = opts.coOpScale !== undefined ? Number(opts.coOpScale) : null;
+		
+		  const spellSpec = HEAL_SPELL_SPECS[name];
+		  if (spellSpec) {
+		    const effWis = coOpScale !== null ? wis * coOpScale : wis;
+		    const clampedWis = Math.max(spellSpec.minWis, Math.min(spellSpec.maxWis, effWis));
+		    const ratio = (clampedWis - spellSpec.minWis) / Math.max(1, spellSpec.maxWis - spellSpec.minWis);
+		    let baseHeal = spellSpec.minHeal + ratio * (spellSpec.maxHeal - spellSpec.minHeal);
+		    if (coOpScale !== null) {
+		      baseHeal *= 0.6 * coOpScale;
+		    }
+		    return {
+		      amount: Math.max(1, Math.round(baseHeal)),
+		      scope: spellSpec.scope,
+		      mpCost: spellSpec.mpCost
+		    };
+		  }
+		
+		  if (name === 'ハッスルダンス') {
+		    const spec = NON_SPELL_HEAL_SPECS['ハッスルダンス'];
+		    const perHit = Math.max(1, level * 2);
+		    const hits = Number.isFinite(opts.hitsOverride)
+		      ? opts.hitsOverride
+		      : (spec.minHits + Math.floor(Math.random() * (spec.maxHits - spec.minHits + 1)));
+		    return {
+		      amount: perHit * hits,
+		      perHit,
+		      hits,
+		      scope: spec.scope,
+		      mpCost: spec.mpCost
+		    };
+		  }
+		
+		  if (name === 'めいそう') {
+		    const spec = NON_SPELL_HEAL_SPECS['めいそう'];
+		    const rngRatio = opts.rngJitter !== undefined
+		      ? Math.max(0, Math.min(1, (Number(opts.rngJitter) - 0.9) / 0.2))
+		      : Math.random();
+		    const amount = Math.round(spec.minHeal + rngRatio * (spec.maxHeal - spec.minHeal));
+		    return {
+		      amount,
+		      scope: spec.scope,
+		      mpCost: spec.mpCost
+		    };
+		  }
+		
+		  return null;
+		}
+		
+		function calcFinalHealAmount(actor, actionName, opts = {}) {
+		  const base = calcBaseHealAmount(actor, actionName, opts);
+		  if (!base) return null;
+		
+		  let mult = 1.0;
+		  if (hasRecoveryKotsuTrait(actor)) {
+		    mult *= 1.25;
+		  }
+		  const jitter = opts.rngJitter !== undefined ? Number(opts.rngJitter) : (0.95 + Math.random() * 0.1);
+		  const finalAmount = Math.max(1, Math.round(base.amount * mult * jitter));
+		
+		  return {
+		    ...base,
+		    finalAmount
+		  };
+		}
+		
+		function getStatusSuccessRatePercent(actor, defender, moveName, opts = {}) {
+		  const name = String(moveName || '').trim();
+		  const isAllySide = opts.isAllySide !== false;
+		  const isPvp = Boolean(opts.isPvp);
+		  const wis = Math.max(0, Number(actor?.stats?.wis ?? 0));
+		
+		  const lerpWisRate = (minWis, maxWis, minRate, maxRate) => {
+		    const t = Math.max(0, Math.min(1, (wis - minWis) / Math.max(1, maxWis - minWis)));
+		    return minRate + t * (maxRate - minRate);
+		  };
+		
+		  let baseRate = 0;
+		
+		  if (['ルカニ', 'ヘナトス', 'ボミエ', 'フール', 'マヌーサ', 'マホトーン', 'ヴェレ'].includes(name)) {
+		    baseRate = isPvp || isAllySide ? lerpWisRate(50, 2500, 60, 80) : lerpWisRate(50, 2500, 40, 60);
+		  } else if (['ラリホー', 'ラリホーマ', 'メダパニ', 'メダパーニャ'].includes(name)) {
+		    baseRate = isPvp || isAllySide ? lerpWisRate(50, 3999, 30, 50) : lerpWisRate(50, 3999, 10, 30);
+		  } else if (['シビー', 'シビリーニョ'].includes(name)) {
+		    baseRate = isPvp || isAllySide ? lerpWisRate(50, 3999, 20, 40) : lerpWisRate(50, 3999, 5, 20);
+		  } else if (name === 'ザキ') {
+		    baseRate = isPvp || isAllySide ? lerpWisRate(50, 3999, 15, 25) : lerpWisRate(50, 3999, 5, 20);
+		  } else if (['すなけむり', 'まぶしい光', 'くちをふさぐ', '会心封じ', 'どくの息'].includes(name)) {
+		    baseRate = isPvp || isAllySide ? 80 : 60;
+		  } else if (['おたけび', 'あまい息', 'メダパニダンス', 'さそう踊り', 'なめまわし'].includes(name)) {
+		    baseRate = isPvp || isAllySide ? 50 : 30;
+		  } else if (['やけつく息', 'プレッシャー'].includes(name)) {
+		    baseRate = isPvp || isAllySide ? 40 : 20;
+		  } else {
+		    return null;
+		  }
+		
+		  const ailmentKey = AILMENT_TYPE_MAP[name] || 'none';
+		  const defResist = getEffectiveResistValue(defender, ailmentKey, opts);
+		  const resMult = getResistMultiplier(defResist);
+		  const finalRate = Math.max(0, Math.min(100, baseRate * resMult));
+		
+		  return {
+		    baseRate,
+		    defResist,
+		    resMult,
+		    finalRate,
+		    ailmentKey
+		  };
+		}
+		
+		function getAilmentSpecForAction(actionName, actor, defender, opts = {}) {
+		  const name = String(actionName || '').trim();
+		  if (!name) return null;
+		
+		  if (EXTRA_AILMENT_SPECS[name]) {
+		    const extra = EXTRA_AILMENT_SPECS[name];
+		    const sideMult = (opts.isPvp || opts.isAllySide !== false) ? 1.0 : (30 / 50);
+		    const baseRate = extra.baseRate * sideMult;
+		    const defResist = getEffectiveResistValue(defender, extra.ailmentKey, opts);
+		    const resMult = getResistMultiplier(defResist);
+		    const wildMult = opts.isWild ? 1.5 : 1.0;
+		
+		    return {
+		      ailmentKey: extra.ailmentKey,
+		      baseRate,
+		      defResist,
+		      resMult,
+		      finalRate: Math.max(0, Math.min(100, baseRate * resMult * wildMult))
+		    };
+		  }
+		
+		  const rateInfo = getStatusSuccessRatePercent(actor, defender, name, opts);
+		  if (rateInfo) {
+		    const wildMult = opts.isWild ? 1.5 : 1.0;
+		    return {
+		      ...rateInfo,
+		      finalRate: Math.max(0, Math.min(100, rateInfo.finalRate * wildMult))
+		    };
+		  }
+		
+		  return null;
+		}
+		
+		function isActionBlockedBySeal(unit, action) {
+		  const st = unit?.statusEffects || {};
+		  const spec = DQM4_MOVE_SPECS[action?.name] || null;
+		  const moveType = spec?.type || action?.type || 'phys';
+		
+		  if (st.seal_all) {
+		    return moveType === 'spell' || moveType === 'breath' || moveType === 'heal';
+		  }
+		  if (st.seal_spell && (moveType === 'spell' || moveType === 'heal')) {
+		    return true;
+		  }
+		  if (st.seal_breath_spell && (moveType === 'spell' || moveType === 'breath' || moveType === 'heal')) {
+		    return true;
+		  }
+		  return false;
+		}
+		
+		function applyStatusOrStatEffect(actor, target, actionName, opts = {}) {
+		  if (!target || target.hp <= 0) return { applied: false, type: null, rate: 0 };
+		
+		  const specInfo = getAilmentSpecForAction(actionName, actor, target, opts);
+		  if (!specInfo || specInfo.ailmentKey === 'none') {
+		    return { applied: false, type: null, rate: 0 };
+		  }
+		
+		  const hitRoll = Math.random() * 100;
+		  if (hitRoll >= specInfo.finalRate) {
+		    return { applied: false, type: specInfo.ailmentKey, rate: specInfo.finalRate };
+		  }
+		
+		  target.statusEffects = target.statusEffects || {};
+		  const key = specInfo.ailmentKey;
+		
+		  if (key === 'def_down') {
+		    target.defStage = Math.max(-2, (target.defStage ?? 0) - 1);
+		  } else if (key === 'atk_down') {
+		    target.atkStage = Math.max(-2, (target.atkStage ?? 0) - 1);
+		  } else if (key === 'agi_down') {
+		    target.agiStage = Math.max(-2, (target.agiStage ?? 0) - 1);
+		  } else if (key === 'res_down') {
+		    target.wisStage = Math.max(-2, (target.wisStage ?? 0) - 1);
+		  } else if (key === 'instant_death') {
+		    target.hp = 0;
+		  } else {
+		    target.statusEffects[key] = true;
+		    if (key === 'sleep') target.sleepTurns = 2 + Math.floor(Math.random() * 2);
+		    if (key === 'confusion') target.confusionTurns = 2 + Math.floor(Math.random() * 2);
+		    if (key === 'paralyze') target.paralyzeTurns = 2;
+		    if (key === 'rest') target.restTurns = 1;
+		    if (key === 'blind') target.blindTurns = 3;
+		    if (key === 'seal_crit') target.isCritSealed = true;
+		  }
+		
+		  return { applied: true, type: key, rate: specInfo.finalRate };
+		}
+		
+		function applyEndOfRoundPoisonDamage(units) {
+		  let dealt = 0;
+		  units.forEach(u => {
+		    if (!u || u.hp <= 0) return;
+		    if (u.statusEffects?.venom) {
+		      const dmg = Math.max(1, Math.round(u.maxHp * 0.125));
+		      u.hp = Math.max(0, u.hp - dmg);
+		      dealt += dmg;
+		    } else if (u.statusEffects?.poison) {
+		      const dmg = Math.max(1, Math.round(u.maxHp * 0.0625));
+		      u.hp = Math.max(0, u.hp - dmg);
+		      dealt += dmg;
+		    }
+		  });
+		  return dealt;
+		}
+		
+		// ============================================================================
+		// 3. ダメージ計算機・シミュレーション共通ダメージ計算関数
+		// ============================================================================
+		function calcDamageByCalculatorRule(attacker, defender, action, opts = {}) {
+		  const moveDb = typeof MOVE_DATABASE !== 'undefined' && MOVE_DATABASE && typeof MOVE_DATABASE === 'object' ? MOVE_DATABASE : {};
+		  const moveName = String(action?.name || opts.moveName || 'こうげき').trim();
+		  const spec = DQM4_MOVE_SPECS[moveName] || null;
+		  const dbMove = moveDb[moveName] || {};
+		
+		  const roundNum = Math.max(1, Number(opts.roundNum ?? 1));
+		  const atkTurnMod = getTurnTraitModifiers(attacker, roundNum);
+		  const defTurnMod = getTurnTraitModifiers(defender, roundNum);
+		
+		  const moveType = spec?.type || action?.type || dbMove.type || 'phys';
+		  const elems = Array.isArray(action?.elems) && action.elems.length > 0
+		    ? action.elems
+		    : Array.isArray(dbMove.elems) && dbMove.elems.length > 0
+		      ? dbMove.elems
+		      : [spec?.elem || action?.elem || dbMove.elem || 'slash'];
+		
+		  if (moveName === '魔神斬り' && opts.rollHit !== false) {
+		    if (Math.random() >= 0.75) {
+		      return { damage: 0, totalDamage: 0, hits: 0, isCritical: false, isWild: false, missed: true, bladeReflectDamage: 0 };
+		    }
+		  }
+		
+		  const critRate = getCriticalRatePercent(attacker, { ...action, name: moveName, type: moveType }, { ...opts, agiStage: opts.agiStage ?? 0 });
+		  const wildRate = getSpellWildRatePercent(attacker, { ...action, name: moveName, type: moveType }, { ...opts, wisStage: opts.wisStage ?? 0 });
+		
+		  const isCritical = opts.forceCritical !== undefined
+		    ? Boolean(opts.forceCritical)
+		    : (critRate > 0 && Math.random() * 100 < critRate);
+		
+		  const isWild = !isCritical && (opts.forceWild !== undefined
+		    ? Boolean(opts.forceWild)
+		    : (wildRate > 0 && Math.random() * 100 < wildRate));
+		
+		  const rawAtk = (Number(attacker?.stats?.atk) || 0) * atkTurnMod.statMult;
+		  const rawDef = (Number(defender?.stats?.def) || 0) * defTurnMod.statMult;
+		  const rawWis = (Number(attacker?.stats?.wis) || 0) * atkTurnMod.statMult;
+		  const rawAgi = (Number(attacker?.stats?.agi) || 0) * atkTurnMod.statMult;
+		
+		  const effAtk = isCritical ? rawAtk : applyStageToStat(rawAtk, opts.atkStage ?? 0, 'atk');
+		  const effDef = isCritical ? 0 : applyStageToStat(rawDef, opts.defStage ?? 0, 'def');
+		  const effWis = applyStageToStat(rawWis, opts.wisStage ?? 0, 'wis');
+		  const effAgi = applyStageToStat(rawAgi, opts.agiStage ?? 0, 'agi');
+		  const lv = Number(attacker?.level ?? opts.atkLevel ?? 50) || 50;
+		
+		  const randRange = (minV, maxV) => minV + Math.random() * (maxV - minV);
+		
+		  const calcSingleHitBase = () => {
+		    if (moveType === 'phys') {
+		      const mult = Number(opts.multOverride) > 0
+		        ? Number(opts.multOverride)
+		        : (spec?.mult ?? (dbMove.mult !== undefined ? Number(dbMove.mult) : 1.0));
+		      if (isCritical) {
+		        return Math.max(1, (rawAtk * 0.5) * mult);
+		      }
+		      const basePhys = Math.max(0, effAtk * 0.5 - effDef * 0.25);
+		      return basePhys * mult;
+		    }
+		
+		    if (moveType === 'spell') {
+		      if (spec && spec.minWis !== undefined) {
+		        const clampedWis = Math.max(spec.minWis, Math.min(spec.maxWis, effWis));
+		        const ratio = (clampedWis - spec.minWis) / Math.max(1, spec.maxWis - spec.minWis);
+		        return spec.minDmg + ratio * (spec.maxDmg - spec.minDmg);
+		      }
+		      const mult = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : 1.0;
+		      return ((Number(dbMove.base) || 0) + effWis * (Number(dbMove.scale) || 0)) * mult;
+		    }
+		
+		    if (moveType === 'breath' || moveType === 'skill_range') {
+		      const minD = Number(spec?.minDmg ?? dbMove.minDmg ?? 10);
+		      const maxD = Number(spec?.maxDmg ?? dbMove.maxDmg ?? minD);
+		      return randRange(minD, maxD);
+		    }
+		
+		    if (moveType === 'level_range') {
+		      const addPart = randRange(Number(spec?.addMin ?? 0), Number(spec?.addMax ?? 0));
+		      return lv * Number(spec?.lvMult ?? 1) + addPart;
+		    }
+		
+		    if (moveType === 'level_fixed') {
+		      return lv * Number(spec?.lvMult ?? 0.8) + Number(spec?.addBase ?? 40);
+		    }
+		
+		    if (moveType === 'stat_atk_direct') {
+		      return (rawAtk * Number(spec?.atkMult ?? 0.5)) * Number(spec?.skillMult ?? 1.0);
+		    }
+		
+		    if (moveType === 'stat_agi_multi') {
+		      return (effAgi * Number(spec?.agiMult ?? 0.5)) * Number(spec?.skillMult ?? 0.2);
+		    }
+		
+		    if (moveType === 'mp_sacrifice') {
+		      const usedMp = Number(opts.usedMp ?? attacker?.stats?.mp ?? 100);
+		      return Math.min(Number(spec?.cap ?? 300), usedMp * Number(spec?.mpMult ?? 1.5));
+		    }
+		
+		    const mult = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : (dbMove.mult || 1.0);
+		    return Math.max(0, effAtk * 0.5 - effDef * 0.25) * mult;
+		  };
+		
+		  const resResolved = isWild
+		    ? { resistValue: 0, multiplier: 1.0 }
+		    : resolveMultiElemResistMultiplier(defender, elems, opts);
+		
+		  const guardMult = defender?.isGuarding
+		    ? 0.5
+		    : (opts.guardMode === 'big' ? 0.1 : opts.guardMode === 'guard' ? 0.5 : 1.0);
+		
+		  const fubaha = Number(opts.fubaha ?? 0);
+		  const fubahaMult = moveType === 'breath' ? (fubaha === 2 ? 0.25 : fubaha === 1 ? 0.5 : 1.0) : 1.0;
+		
+		  const hasCritGuard = hasMonsterTrait(defender, '会心完全ガード');
+		  const critGuardMult = hasCritGuard ? ((isCritical || isWild) ? 0 : 1.1) : 1.0;
+		  const superKillerMult = opts.hasSuperKillerForTarget ? 3.0 : 1.0;
+		
+		  const traits = Array.isArray(attacker?.traits) ? attacker.traits : [];
+		  const defTraits = Array.isArray(defender?.traits) ? defender.traits : [];
+		  const isKotsu = Boolean(opts.isKotsu || traits.some(t => String(t).includes('のコツ')));
+		  const isSize = Boolean(opts.isSize || opts.hasSizeKiller);
+		  const isFighting = Boolean(opts.isFighting || atkTurnMod.fightingMult > 1);
+		  const isProtect = Boolean(opts.isProtect || defTraits.includes('まもりのきり') || defTurnMod.defenseInstinctMult < 1);
+		  const isMetal = Boolean(opts.isMetal || defTraits.includes('メタルボディ'));
+		
+		  let commonMult = atkTurnMod.rocketDmgMult * guardMult * fubahaMult * resResolved.multiplier * critGuardMult * superKillerMult;
+		  if (isWild) commonMult *= 1.5;
+		  if (isKotsu) commonMult *= 1.15;
+		  if (isSize) commonMult *= 1.2;
+		  if (isFighting) commonMult *= 1.25;
+		  if (atkTurnMod.fightingSpiritHpMult > 1) commonMult *= atkTurnMod.fightingSpiritHpMult;
+		  if (defTurnMod.defenseInstinctMult < 1) commonMult *= defTurnMod.defenseInstinctMult;
+		  if (isProtect) commonMult *= 0.75;
+		  if (isMetal) commonMult *= (1 / 3);
+		
+		  const hitBounds = spec?.hits || [1, 1];
+		  const hitCount = hitBounds[0] === hitBounds[1]
+		    ? hitBounds[0]
+		    : (hitBounds[0] + Math.floor(Math.random() * (hitBounds[1] - hitBounds[0] + 1)));
+		
+		  const hitCap = spec?.hitCap || 99999;
+		  const isMulti = hitCount > 1;
+		
+		  let totalDamage = 0;
+		  for (let h = 0; h < hitCount; h++) {
+		    const baseHit = calcSingleHitBase();
+		    const jitter = opts.rngFactor !== undefined ? Number(opts.rngFactor) : randRange(0.9375, 1.0625);
+		    const multiJitter = isMulti ? Math.floor(Math.random() * 4) - 1 : 0;
+		    const hitDmg = Math.max(0, Math.min(hitCap, Math.floor(baseHit * commonMult * jitter + multiJitter)));
+		    totalDamage += hitDmg;
+		  }
+		
+		  let bladeReflectDamage = 0;
+		  if (defTurnMod.hasBladeBody && moveType === 'phys' && totalDamage > 0) {
+		    const unreduced = Math.max(totalDamage, Math.round(totalDamage / 0.75));
+		    bladeReflectDamage = Math.max(0, unreduced - totalDamage);
+		  }
+		
+		  return {
+		    damage: totalDamage,
+		    totalDamage,
+		    hits: hitCount,
+		    isCritical,
+		    isWild,
+		    missed: false,
+		    effectiveResist: resResolved.resistValue,
+		    resistMultiplier: resResolved.multiplier,
+		    bladeReflectDamage
+		  };
+		}
+		
+		// ============================================================================
+		// 4. 行動候補生成・行動順キュー・ターゲット・単一行動処理
+		// ============================================================================
+		function buildMonsterActionCandidates(monster, moveDb = null) {
+		  const db = moveDb || (typeof MOVE_DATABASE !== 'undefined' && MOVE_DATABASE && typeof MOVE_DATABASE === 'object' ? MOVE_DATABASE : {});
+		  const actions = [];
+		
+		  actions.push({
+		    id: 'normal_attack',
+		    name: 'こうげき',
+		    type: 'phys',
+		    elem: 'slash',
+		    mult: 1.0,
+		    targetMode: 'enemy_weakest_or_lowest_hp',
+		    priorityScore: 1.0
+		  });
+		
+		  const rawMoves = [
+		    ...(Array.isArray(monster?.moves) ? monster.moves : []),
+		    ...(Array.isArray(monster?.tokugis) ? monster.tokugis : []),
+		    ...(Array.isArray(monster?.skills) ? monster.skills : [])
+		  ];
+		
+		  const seenNames = new Set(['こうげき', '通常攻撃']);
+		
+		  const registerMoveByName = moveName => {
+		    const cleanName = String(moveName || '').trim();
+		    if (!cleanName || seenNames.has(cleanName)) return;
+		
+		    if (isKnownHealActionName(cleanName)) {
+		      seenNames.add(cleanName);
+		      const isSelf = cleanName === 'めいそう';
+		      const isAll = cleanName === 'ベホマラー' || cleanName === 'ハッスルダンス';
+		      actions.push({
+		        id: `heal_${cleanName}`,
+		        name: cleanName,
+		        type: 'heal',
+		        elem: 'none',
+		        targetMode: isSelf ? 'self' : (isAll ? 'ally_all' : 'ally_lowest_hp_ratio'),
+		        priorityScore: 1.3
+		      });
+		      return;
+		    }
+		
+		    if (STATUS_AILMENT_NAMES.has(cleanName)) {
+		      seenNames.add(cleanName);
+		      const isAll = ['ヒャダルコ', 'マヒャド', 'マヒャデドス', 'ライデイン', 'ギガデイン', 'ジゴデイン', 'バギ', 'バギマ', 'バギクロス', 'バギムーチョ', 'ジバリア', 'ジバリカ', 'ジバリーナ', 'ジバルンバ', 'イオ', 'イオラ', 'イオナズン', 'イオグランデ', 'ギラ', 'ベギラマ', 'ベギラゴン', 'ギラグレイド', 'おたけび', 'あまい息', 'メダパニダンス', 'さそう踊り', 'やけつく息', 'サンドブレス', 'ひかりの息', 'やみの息'].includes(cleanName);
+		      actions.push({
+		        id: `status_${cleanName}`,
+		        name: cleanName,
+		        type: 'status',
+		        elem: 'none',
+		        targetMode: isAll ? 'enemy_all' : 'enemy_weakest_or_lowest_hp',
+		        priorityScore: 1.2
+		      });
+		      return;
+		    }
+		
+		    const spec = DQM4_MOVE_SPECS[cleanName] || null;
+		    const knownMove = db[cleanName];
+		    if (spec || knownMove) {
+		      seenNames.add(cleanName);
+		      const mType = spec?.type || knownMove?.type || 'phys';
+		      const isAll = spec?.scope === 'all_enemies' || knownMove?.scope === 'all_enemies';
+		      actions.push({
+		        id: `move_${cleanName}`,
+		        name: cleanName,
+		        type: mType,
+		        elem: spec?.elem || knownMove?.elem || 'slash',
+		        mult: Number(spec?.mult ?? knownMove?.mult ?? 1.0),
+		        base: Number(knownMove?.base ?? 0),
+		        scale: Number(knownMove?.scale ?? 0),
+		        targetMode: isAll ? 'enemy_all' : 'enemy_weakest_or_lowest_hp',
+		        priorityScore: 1.35
+		      });
+		    }
+		  };
+		
+		  rawMoves.forEach(entry => {
+		    if (typeof entry === 'string') {
+		      registerMoveByName(entry);
+		    } else if (entry && typeof entry === 'object') {
+		      registerMoveByName(entry.name ?? entry.n ?? '');
+		      if (Array.isArray(entry.items)) {
+		        entry.items.forEach(it => {
+		          registerMoveByName(typeof it === 'string' ? it : (it?.name ?? it?.n ?? ''));
+		        });
+		      }
+		    }
+		  });
+		
+		  actions.push({
+		    id: 'guard',
+		    name: 'ぼうぎょ',
+		    type: 'guard',
+		    elem: 'none',
+		    mult: 0,
+		    targetMode: 'self',
+		    priorityScore: 0.8
+		  });
+		
+		  return actions.slice(0, 6);
+		}
+		
+		function generateActionPatternCombinations(partyMonsters, moveDb = null, maxPatterns = 128) {
+		  if (!Array.isArray(partyMonsters) || partyMonsters.length === 0) return [];
+		
+		  const perUnitCandidates = partyMonsters.map(m => buildMonsterActionCandidates(m, moveDb));
+		  const patterns = [];
+		
+		  function backtrack(unitIdx, currentPlan) {
+		    if (patterns.length >= maxPatterns) return;
+		    if (unitIdx === perUnitCandidates.length) {
+		      patterns.push([...currentPlan]);
+		      return;
+		    }
+		    for (const act of perUnitCandidates[unitIdx]) {
+		      currentPlan.push(act);
+		      backtrack(unitIdx + 1, currentPlan);
+		      currentPlan.pop();
+		      if (patterns.length >= maxPatterns) return;
+		    }
+		  }
+		
+		  backtrack(0, []);
+		  return patterns;
+		}
+		
+		function getActionPriority(action) {
+		  const name = String(action?.name || '').trim();
+		  if (name === 'しっぷうづき') return 2;
+		  if (['ぼうぎょ', 'だいぼうぎょ', 'みがわり'].includes(name)) return 1;
+		  if (name === 'アンカーナックル') return -1;
+		  return 0;
+		}
+		
+		function canUnitActInTurn(unit) {
+		  if (!unit || unit.hp <= 0) return false;
+		  const st = unit.statusEffects || {};
+		  if (st.paralyze || st.rest) return false;
+		  if (st.sleep) {
+		    return hasMonsterTrait(unit, 'ねがえり');
+		  }
+		  return true;
+		}
+		
+		function buildRoundTurnQueue(allies, enemies, allyPlan, enemyCandidates, roundNum = 1) {
+		  const queue = [];
+		
+		  const registerSideUnits = (units, side, isAlly) => {
+		    units.forEach(u => {
+		      if (!canUnitActInTurn(u)) return;
+		
+		      const turnMod = getTurnTraitModifiers(u, roundNum);
+		      const baseAgi = (Number(u.stats?.agi) || 300) * (turnMod.statMult || 1.0);
+		      const stagedAgi = applyStageToStat(baseAgi, u.agiStage ?? 0, 'agi');
+		
+		      const roll = 0.8 + Math.random() * 0.2;
+		      const orderScore = stagedAgi * roll;
+		
+		      const firstAction = isAlly
+		        ? (allyPlan[u.slotIndex] || allyPlan[0] || { name: 'こうげき', type: 'phys', elem: 'slash', mult: 1.0 })
+		        : (() => {
+		            const cands = enemyCandidates[u.slotIndex] || enemyCandidates[0] || [];
+		            return cands[Math.floor(Math.random() * cands.length)] || { name: 'こうげき', type: 'phys', elem: 'slash', mult: 1.0 };
+		          })();
+		
+		      const priority = getActionPriority(firstAction);
+		      const maxActs = priority !== 0 ? 1 : Math.max(1, Number(u.actionsPerRound ?? 1));
+		
+		      for (let actIdx = 0; actIdx < maxActs; actIdx++) {
+		        const actionForThisAct = actIdx === 0
+		          ? firstAction
+		          : (isAlly
+		              ? (allyPlan[u.slotIndex] || firstAction)
+		              : (() => {
+		                  const cands = enemyCandidates[u.slotIndex] || enemyCandidates[0] || [];
+		                  return cands[Math.floor(Math.random() * cands.length)] || firstAction;
+		                })());
+		
+		        queue.push({
+		          unit: u,
+		          side,
+		          action: actionForThisAct,
+		          priority,
+		          orderScore,
+		          actIdx
+		        });
+		      }
+		    });
+		  };
+		
+		  registerSideUnits(allies, 'ally', true);
+		  registerSideUnits(enemies, 'enemy', false);
+		
+		  queue.sort((a, b) => {
+		    if (b.priority !== a.priority) return b.priority - a.priority;
+		    if (b.orderScore !== a.orderScore) return b.orderScore - a.orderScore;
+		    if (a.actIdx !== b.actIdx) return a.actIdx - b.actIdx;
+		    return Math.random() - 0.5;
+		  });
+		
+		  return queue;
+		}
+		
+		function resolveActionTarget(actor, action, allies, enemies) {
+		  const aliveAllies = allies.filter(u => u.hp > 0);
+		  const aliveEnemies = enemies.filter(u => u.hp > 0);
+		
+		  if (actor?.statusEffects?.confusion) {
+		    const hasBerserker = hasMonsterTrait(actor, 'きょうせんし');
+		    const pool = hasBerserker
+		      ? aliveEnemies
+		      : (Math.random() < 0.5 ? aliveEnemies : aliveAllies);
+		    if (!pool || pool.length === 0) return null;
+		    return pool[Math.floor(Math.random() * pool.length)];
+		  }
+		
+		  if (action.targetMode === 'self') return actor;
+		  if (action.targetMode === 'ally_all') return aliveAllies;
+		  if (action.targetMode === 'enemy_all') return aliveEnemies;
+		  if (action.targetMode === 'ally_lowest_hp_ratio') {
+		    if (aliveAllies.length === 0) return actor;
+		    return [...aliveAllies].sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp))[0];
+		  }
+		  if (aliveEnemies.length === 0) return null;
+		
+		  return [...aliveEnemies].sort((a, b) => {
+		    const resA = getEffectiveResistValue(a, action.elem || 'slash', {});
+		    const resB = getEffectiveResistValue(b, action.elem || 'slash', {});
+		    if (resA !== resB) return resA - resB;
+		    return (a.hp / a.maxHp) - (b.hp / b.maxHp);
+		  })[0];
+		}
+		
+		function calcSingleActionEffect(actor, target, action, rngJitter = 1.0, opts = {}) {
+		  if (!actor || actor.hp <= 0) return { type: 'none', amount: 0 };
+		
+		  if (isActionBlockedBySeal(actor, action)) {
+		    return { type: 'sealed', amount: 0 };
+		  }
+		
+		  const effectiveAction = actor.statusEffects?.confusion
+		    ? { id: 'normal_attack', name: 'こうげき', type: 'phys', elem: 'slash', mult: 1.0 }
+		    : action;
+		
+		  if (effectiveAction.type === 'guard' || effectiveAction.name === 'ぼうぎょ' || effectiveAction.name === 'だいぼうぎょ') {
+		    actor.isGuarding = true;
+		    return { type: 'guard', amount: 0 };
+		  }
+		
+		  if (effectiveAction.type === 'heal' || isKnownHealActionName(effectiveAction.name)) {
+		    const wildRate = getSpellWildRatePercent(actor, { ...effectiveAction, type: 'spell' }, {
+		      wisStage: actor.wisStage ?? 0,
+		      isCritSealed: actor.isCritSealed
+		    });
+		    const isWildHeal = wildRate > 0 && Math.random() * 100 < wildRate;
+		    const wildMult = isWildHeal ? 1.5 : 1.0;
+		
+		    const healCalc = calcFinalHealAmount(actor, effectiveAction.name, { level: actor.level, rngJitter });
+		    const singleHeal = Math.max(1, Math.round((healCalc ? healCalc.finalAmount : 80) * wildMult));
+		
+		    if (Array.isArray(target)) {
+		      let totalHealed = 0;
+		      target.forEach(ally => {
+		        if (!ally || ally.hp <= 0) return;
+		        const before = ally.hp;
+		        ally.hp = Math.min(ally.maxHp, ally.hp + singleHeal);
+		        totalHealed += Math.max(0, ally.hp - before);
+		      });
+		      return { type: 'heal', amount: totalHealed, isWild: isWildHeal };
+		    }
+		
+		    if (!target || target.hp <= 0) return { type: 'none', amount: 0 };
+		    const before = target.hp;
+		    target.hp = Math.min(target.maxHp, target.hp + singleHeal);
+		    return { type: 'heal', amount: Math.max(0, target.hp - before), isWild: isWildHeal };
+		  }
+		
+		  const targetsList = Array.isArray(target) ? target : (target ? [target] : []);
+		  if (targetsList.length === 0) return { type: 'none', amount: 0 };
+		
+		  let totalDamageDealt = 0;
+		  let totalReflect = 0;
+		  let anyAppliedStatus = false;
+		
+		  const isBlindPhys = Boolean(actor.statusEffects?.blind) && (effectiveAction.type === 'phys' || !effectiveAction.type);
+		
+		  targetsList.forEach(t => {
+		    if (!t || t.hp <= 0) return;
+		
+		    if (isBlindPhys && Math.random() < 0.5) {
+		      return;
+		    }
+		
+		    const ailmentSpecProbe = getAilmentSpecForAction(effectiveAction.name, actor, t, {
+		      ...opts,
+		      isWild: false
+		    });
+		
+		    if (effectiveAction.type === 'status' && !ailmentSpecProbe) {
+		      return;
+		    }
+		
+		    let dmg = 0;
+		    let isWild = false;
+		    let bladeReflectDamage = 0;
+		
+		    if (effectiveAction.type !== 'status') {
+		      const traits = Array.isArray(actor.traits) ? actor.traits : [];
+		      const defTraits = Array.isArray(t.traits) ? t.traits : [];
+		
+		      const res = calcDamageByCalculatorRule(actor, t, effectiveAction, {
+		        ...opts,
+		        rngFactor: rngJitter,
+		        atkStage: actor.atkStage ?? 0,
+		        defStage: t.defStage ?? 0,
+		        wisStage: actor.wisStage ?? 0,
+		        agiStage: actor.agiStage ?? 0,
+		        isCritSealed: actor.isCritSealed,
+		        isConfused: Boolean(actor.statusEffects?.confusion),
+		        isKotsu: traits.some(tr => String(tr).includes('のコツ')),
+		        isFighting: traits.includes('ファイティングスピリット'),
+		        isProtect: defTraits.includes('まもりのきり'),
+		        isMetal: defTraits.includes('メタルボディ')
+		      });
+		
+		      dmg = res.damage || 0;
+		      isWild = Boolean(res.isWild);
+		      bladeReflectDamage = res.bladeReflectDamage || 0;
+		
+		      if (dmg > 0) {
+		        t.hp = Math.max(0, t.hp - dmg);
+		        totalDamageDealt += dmg;
+		        if (t.statusEffects?.sleep && Math.random() < 0.5) {
+		          t.statusEffects.sleep = false;
+		        }
+		      }
+		      if (bladeReflectDamage > 0) {
+		        totalReflect += bladeReflectDamage;
+		      }
+		    }
+		
+		    if (t.hp > 0) {
+		      const statusRes = applyStatusOrStatEffect(actor, t, effectiveAction.name, {
+		        ...opts,
+		        isWild
+		      });
+		      if (statusRes.applied) anyAppliedStatus = true;
+		    }
+		  });
+		
+		  if (totalDamageDealt > 0 || totalReflect > 0) {
+		    return {
+		      type: 'damage',
+		      amount: totalDamageDealt,
+		      bladeReflectDamage: totalReflect,
+		      statusApplied: anyAppliedStatus
+		    };
+		  }
+		
+		  return {
+		    type: anyAppliedStatus ? 'status' : 'none',
+		    amount: 0,
+		    statusApplied: anyAppliedStatus
+		  };
+		}
+		
+		// ============================================================================
+		// 5. 全行動パターン勝率シミュレーション（全10ラウンド／撃破数→総与ダメ判定）
+		// ============================================================================
+		function simulateAllActionPatterns({
+		  allyMonsters,
+		  enemyMonsters,
+		  trialsPerPattern = 200,
+		  maxTurns = 10,
+		  maxPatterns = 128
+		}) {
+		  const moveDb = typeof MOVE_DATABASE !== 'undefined' && MOVE_DATABASE && typeof MOVE_DATABASE === 'object' ? MOVE_DATABASE : {};
+		  const patterns = generateActionPatternCombinations(allyMonsters, moveDb, maxPatterns);
+		  const enemyCandidates = enemyMonsters.map(m => buildMonsterActionCandidates(m, moveDb));
+		
+		  const buildTeamState = (list, side) => list.map((m, idx) => {
+		    const size = m.size === 'L' ? 'L' : 'S';
+		    const resists = m.resistsBySize?.[size] || m.resists || {};
+		    const maxHp = Math.max(50, Number(m.stats?.hp ?? 800));
+		    const traits = Array.isArray(m.traits) ? m.traits : [];
+		    const inferredActs = Number(m.actionsPerRound ?? 1);
+		    return {
+		      id: `${side}_${idx}_${m.id || m.name}`,
+		      side,
+		      slotIndex: idx,
+		      name: m.name,
+		      size,
+		      traits,
+		      level: Number(m.level ?? 50),
+		      maxHp,
+		      hp: maxHp,
+		      actionsPerRound: inferredActs,
+		      agiStage: 0,
+		      atkStage: 0,
+		      defStage: 0,
+		      wisStage: 0,
+		      statusEffects: {},
+		      stats: {
+		        hp: Number(m.stats?.hp ?? 800),
+		        mp: Number(m.stats?.mp ?? 200),
+		        atk: Number(m.stats?.atk ?? 400),
+		        def: Number(m.stats?.def ?? 350),
+		        agi: Number(m.stats?.agi ?? 350),
+		        wis: Number(m.stats?.wis ?? 350)
+		      },
+		      resists,
+		      isGuarding: false
+		    };
+		  });
+		
+		  const patternResults = patterns.map((plan, pIdx) => {
+		    let wins = 0;
+		    let koWins = 0;
+		    let decisionWins = 0;
+		    let losses = 0;
+		    let draws = 0;
+		
+		    for (let t = 0; t < trialsPerPattern; t++) {
+		      const allies = buildTeamState(allyMonsters, 'ally');
+		      const enemies = buildTeamState(enemyMonsters, 'enemy');
+		
+		      let allyTotalDamageDealt = 0;
+		      let enemyTotalDamageDealt = 0;
+		      let earlyKoOutcome = null;
+		
+		      for (let turn = 0; turn < maxTurns; turn++) {
+		        const roundNum = turn + 1;
+		        allies.forEach(u => { u.isGuarding = false; });
+		        enemies.forEach(u => { u.isGuarding = false; });
+		
+		        const aliveAllies = allies.filter(u => u.hp > 0);
+		        const aliveEnemies = enemies.filter(u => u.hp > 0);
+		        if (aliveAllies.length === 0 || aliveEnemies.length === 0) break;
+		
+		        const turnQueue = buildRoundTurnQueue(allies, enemies, plan, enemyCandidates, roundNum);
+		
+		        for (const entry of turnQueue) {
+		          if (!canUnitActInTurn(entry.unit)) continue;
+		
+		          const isAlly = entry.unit.side === 'ally';
+		          const target = resolveActionTarget(
+		            entry.unit,
+		            entry.action,
+		            isAlly ? allies : enemies,
+		            isAlly ? enemies : allies
+		          );
+		
+		          const jitter = 0.9375 + Math.random() * 0.125;
+		          const effect = calcSingleActionEffect(entry.unit, target, entry.action, jitter, {
+		            roundNum,
+		            isAllySide: isAlly
+		          });
+		
+		          if (effect.type === 'damage' && effect.amount > 0) {
+		            if (isAlly) allyTotalDamageDealt += effect.amount;
+		            else enemyTotalDamageDealt += effect.amount;
+		          }
+		
+		          if (effect.bladeReflectDamage > 0 && entry.unit.hp > 0) {
+		            entry.unit.hp = Math.max(0, entry.unit.hp - effect.bladeReflectDamage);
+		          }
+		
+		          if (enemies.every(u => u.hp <= 0) && !allies.every(u => u.hp <= 0)) {
+		            earlyKoOutcome = 'ally';
+		            break;
+		          }
+		          if (allies.every(u => u.hp <= 0) && !enemies.every(u => u.hp <= 0)) {
+		            earlyKoOutcome = 'enemy';
+		            break;
+		          }
+		        }
+		
+		        if (earlyKoOutcome) break;
+		
+		        applyEndOfRoundPoisonDamage(allies);
+		        applyEndOfRoundPoisonDamage(enemies);
+		
+		        if (enemies.every(u => u.hp <= 0) && !allies.every(u => u.hp <= 0)) {
+		          earlyKoOutcome = 'ally';
+		          break;
+		        }
+		        if (allies.every(u => u.hp <= 0) && !enemies.every(u => u.hp <= 0)) {
+		          earlyKoOutcome = 'enemy';
+		          break;
+		        }
+		      }
+		
+		      if (earlyKoOutcome === 'ally') {
+		        wins++;
+		        koWins++;
+		        continue;
+		      }
+		      if (earlyKoOutcome === 'enemy') {
+		        losses++;
+		        continue;
+		      }
+		
+		      const allyKoCount = enemies.filter(u => u.hp <= 0).length;
+		      const enemyKoCount = allies.filter(u => u.hp <= 0).length;
+		
+		      if (allyKoCount > enemyKoCount) {
+		        wins++;
+		        decisionWins++;
+		      } else if (enemyKoCount > allyKoCount) {
+		        losses++;
+		      } else if (allyTotalDamageDealt > enemyTotalDamageDealt) {
+		        wins++;
+		        decisionWins++;
+		      } else if (enemyTotalDamageDealt > allyTotalDamageDealt) {
+		        losses++;
+		      } else {
+		        draws++;
+		      }
+		    }
+		
+		    const winRate = Number(((wins / trialsPerPattern) * 100).toFixed(1));
+		    return {
+		      patternIndex: pIdx,
+		      label: plan.map((act, idx) => `${allyMonsters[idx]?.name || `味方${idx + 1}`}:${act.name}`).join(' / '),
+		      actions: plan.map((act, idx) => ({
+		        slotIndex: idx,
+		        monsterName: allyMonsters[idx]?.name || `味方${idx + 1}`,
+		        actionName: act.name,
+		        targetMode: act.targetMode
+		      })),
+		      trials: trialsPerPattern,
+		      maxTurns,
+		      wins,
+		      koWins,
+		      decisionWins,
+		      losses,
+		      draws,
+		      winRate
+		    };
+		  });
+		
+		  patternResults.sort((a, b) => b.winRate - a.winRate || b.koWins - a.koWins || b.decisionWins - a.decisionWins);
+		
+		  const topSlice = patternResults.slice(0, Math.max(1, Math.ceil(patternResults.length * 0.25)));
+		  const recommendedBySlot = allyMonsters.map((m, idx) => {
+		    const scoreMap = new Map();
+		    topSlice.forEach(p => {
+		      const act = p.actions[idx];
+		      if (!act) return;
+		      const weight = Math.max(0.1, p.winRate / 100);
+		      scoreMap.set(act.actionName, (scoreMap.get(act.actionName) || 0) + weight);
+		    });
+		    const ranked = Array.from(scoreMap.entries())
+		      .map(([actionName, weightScore]) => ({ actionName, weightScore: Number(weightScore.toFixed(2)) }))
+		      .sort((a, b) => b.weightScore - a.weightScore);
+		
+		    return {
+		      slotIndex: idx,
+		      monsterName: m.name,
+		      bestAction: ranked[0]?.actionName || 'こうげき',
+		      candidates: ranked
+		    };
+		  });
+		
+		  return {
+		    totalPatternsEvaluated: patternResults.length,
+		    trialsPerPattern,
+		    maxTurns,
+		    bestPattern: patternResults[0] || null,
+		    patterns: patternResults,
+		    recommendedActions: recommendedBySlot
+		  };
+		}
+		
+		// ============================================================================
+		// 6. 勝率シミュレーション結果・推奨行動の描画関数
+		// ============================================================================
+		function renderAllPatternSimulationPanel(containerId = 'party-all-patterns-result') {
+		  const container = document.getElementById(containerId);
+		  if (!container) return;
+		
+		  const monsters = typeof getActiveMonstersForFeatures === 'function'
+		    ? getActiveMonstersForFeatures()
+		    : (Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : []);
+		
+		  const allyIds = Array.isArray(partyState?.ally) ? partyState.ally : [];
+		  const enemyIds = Array.isArray(partyState?.enemy) ? partyState.enemy : [];
+		
+		  const allyMonsters = allyIds.map(id => monsters.find(m => m.id === id)).filter(Boolean);
+		  const enemyMonsters = enemyIds.map(id => monsters.find(m => m.id === id)).filter(Boolean);
+		
+		  if (allyMonsters.length === 0 || enemyMonsters.length === 0) {
+		    container.innerHTML = '<div class="text-xs text-slate-500 p-4 rounded-xl border border-slate-200 bg-slate-50 text-center">味方・敵の両方に1体以上モンスターを編成すると、全10ラウンド行動パターンの勝率と勝ち筋を算出します。</div>';
+		    return;
+		  }
+		
+		  const sim = simulateAllActionPatterns({
+		    allyMonsters,
+		    enemyMonsters,
+		    trialsPerPattern: 150,
+		    maxTurns: 10,
+		    maxPatterns: 128
+		  });
+		
+		  const recHtml = sim.recommendedActions.map(r => `
+		    <div class="p-2.5 rounded-lg border border-indigo-200 bg-indigo-50/60 text-xs">
+		      <div class="font-bold text-slate-800">${escapeHtmlAttr(r.monsterName)}</div>
+		      <div class="text-indigo-700 font-extrabold mt-0.5">推奨: ${escapeHtmlAttr(r.bestAction)}</div>
+		      <div class="text-[11px] text-slate-500 mt-1">
+		        ${r.candidates.map(c => `${escapeHtmlAttr(c.actionName)}(${c.weightScore})`).join(' / ')}
+		      </div>
+		    </div>
+		  `).join('');
+		
+		  const topRowsHtml = sim.patterns.slice(0, 15).map((p, idx) => `
+		    <tr class="border-t border-slate-200">
+		      <td class="py-1.5 px-2 font-mono text-slate-500">#${idx + 1}</td>
+		      <td class="py-1.5 px-2 text-slate-800">${escapeHtmlAttr(p.label)}</td>
+		      <td class="py-1.5 px-2 text-right font-mono font-bold text-indigo-700">${p.winRate}%</td>
+		      <td class="py-1.5 px-2 text-right font-mono text-emerald-700">${p.koWins}</td>
+		      <td class="py-1.5 px-2 text-right font-mono text-sky-700">${p.decisionWins}</td>
+		      <td class="py-1.5 px-2 text-right font-mono text-rose-600">${p.losses}</td>
+		      <td class="py-1.5 px-2 text-right font-mono text-slate-500">${p.draws}</td>
+		    </tr>
+		  `).join('');
+		
+		  container.innerHTML = `
+		    <div class="space-y-3 bg-white p-4 rounded-xl border border-slate-200">
+		      <div class="flex flex-wrap items-center justify-between gap-2">
+		        <h3 class="text-sm font-bold text-slate-900">勝率を高めるおすすめ行動（勝ち筋分析・全10ラウンド判定）</h3>
+		        <span class="text-[11px] text-slate-500">評価パターン数: ${sim.totalPatternsEvaluated}通り（各${sim.trialsPerPattern}回試行）</span>
+		      </div>
+		      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">${recHtml}</div>
+		
+		      <h3 class="text-sm font-bold text-slate-900 pt-2">行動パターン別 勝率・勝敗内訳（上位15件）</h3>
+		      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+		        <table class="w-full text-xs text-left border-collapse">
+		          <thead class="bg-slate-100 text-slate-700">
+		            <tr>
+		              <th class="py-1.5 px-2">順位</th>
+		              <th class="py-1.5 px-2">味方行動パターン</th>
+		              <th class="py-1.5 px-2 text-right">勝率</th>
+		              <th class="py-1.5 px-2 text-right">KO勝ち</th>
+		              <th class="py-1.5 px-2 text-right">判定勝ち</th>
+		              <th class="py-1.5 px-2 text-right">敗北</th>
+		              <th class="py-1.5 px-2 text-right">引分</th>
+		            </tr>
+		          </thead>
+		          <tbody>${topRowsHtml}</tbody>
+		        </table>
+		      </div>
+		    </div>
+		  `;
+		}
+
+
+	  
   </script>
 </body>
 </html>
