@@ -500,7 +500,7 @@
       <div id="party-simulation-result" class="p-4 rounded-xl border border-slate-200 bg-white space-y-2 text-sm"></div>
     </section>
 
-<!-- モンスター追加・編集モーダル -->
+	<!-- モンスター追加・編集モーダル -->
     <dialog id="custom-monster-dialog" class="rounded-xl p-0 backdrop:bg-slate-900/50 w-full max-w-3xl shadow-xl border border-slate-200">
       <div class="p-5 sm:p-6 space-y-4 bg-white max-h-[88vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3">
@@ -571,6 +571,21 @@
                 <input type="radio" name="cm-size-mode" value="BOTH" onchange="updateMonsterModalSizeModeUI()" />
                 <span>S・L両方（同時登録）</span>
               </label>
+            </div>
+          </div>
+
+          <!-- S / L 単独登録時のみ表示：既存モンスターから情報を反映 -->
+          <div id="cm-base-monster-bar" class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+            <label for="cm-base-monster-select" class="block text-xs font-semibold text-slate-700">
+              既存モンスターからベース情報を反映（S / L 単独登録用）
+            </label>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <select id="cm-base-monster-select" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800">
+                <option value="">ベースにする既存モンスターを選択...</option>
+              </select>
+              <button type="button" onclick="applyBaseMonsterToForm()" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-900 shrink-0">
+                情報を反映
+              </button>
             </div>
           </div>
 
@@ -683,17 +698,6 @@
         <!-- JSON一括追加・全種別まとめ復元側 -->
         <div id="cm-json-panel" class="hidden space-y-3">
           <p class="text-xs text-slate-600">
-            モンスター配列／オブジェクトだけでなく、全種別まとめJSON（<code>{"monsters":[],"traits":[],"skills":[],"tokugis":[],"accessories":[]}</code>）も貼り付けて一括追加・上書き復元できます。
-          </p>
-          <textarea id="cm-json-input" rows="12" placeholder='[{"name":"サンプルスライム","family":"スライム系","rank":"S","size":"S","stats":{"hp":1200,"mp":350,"atk":500,"def":520,"agi":480,"wis":460},"traits":["自動HP回復"],"skills":["スラフォース"]}]' class="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
-          <p id="cm-json-error" class="text-xs text-rose-600 hidden"></p>
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-200">
-            <button type="button" onclick="document.getElementById('custom-monster-dialog').close()" class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">キャンセル</button>
-            <button type="button" id="cm-json-import-btn" onclick="importFromJsonModal()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">JSONから追加・復元する</button>
-          </div>
-        </div>
-      </div>
-    </dialog>
 	  
 	<!-- 特性・スキル・特技・アクセサリ 追加／編集モーダル -->
     <dialog id="entry-crud-dialog" class="rounded-xl p-0 backdrop:bg-slate-900/50 w-full max-w-2xl shadow-xl border border-slate-200">
@@ -11523,6 +11527,15 @@
 		
 		function updateMonsterModalSizeModeUI() {
 		  const mode = getSelectedMonsterSizeMode();
+		  const baseBar = document.getElementById('cm-base-monster-bar');
+		  if (baseBar) {
+		    const isSingleSize = mode === 'S' || mode === 'L';
+		    baseBar.classList.toggle('hidden', !isSingleSize);
+		    if (isSingleSize && typeof populateMonsterBaseSelect === 'function') {
+		      populateMonsterBaseSelect();
+		    }
+		  }
+		
 		  const tabsWrap = document.getElementById('cm-traits-size-tabs');
 		  const labelEl = document.getElementById('cm-traits-label');
 		  const inputEl = document.getElementById('cm-traits');
@@ -11545,8 +11558,9 @@
 		  if (typeof syncNewTraitSkillDetailBoxes === 'function') {
 		    syncNewTraitSkillDetailBoxes();
 		  }
-		}
-		
+		}	
+
+	  
 		function getMonsterFormTraitsForSize(size) {
 		  const mode = getSelectedMonsterSizeMode();
 		  const currentVal = document.getElementById('cm-traits')?.value ?? '';
@@ -11557,7 +11571,160 @@
 		    return parseCommaSeparatedTokens(raw);
 		  }
 		  return parseCommaSeparatedTokens(currentVal);
-		}	
+		}
+
+		function getMonsterSourceCatalog() {
+		  if (typeof CATALOG_MONSTERS !== 'undefined' && Array.isArray(CATALOG_MONSTERS)) {
+		    return CATALOG_MONSTERS;
+		  }
+		  if (typeof MONSTERS_LIST !== 'undefined' && Array.isArray(MONSTERS_LIST)) {
+		    return MONSTERS_LIST;
+		  }
+		  return [];
+		}
+		
+		function getMonsterEntryName(m, idx = 0) {
+		  const n = String(m?.name ?? m?.n ?? '').trim();
+		  const sz = m?.size ? `（${m.size}）` : '';
+		  return n ? `${n}${sz}` : `モンスター#${idx + 1}`;
+		}
+		
+		function populateMonsterBaseSelect() {
+		  const selectEl = document.getElementById('cm-base-monster-select');
+		  if (!selectEl) return;
+		
+		  const catalog = getMonsterSourceCatalog();
+		  const prevVal = selectEl.value;
+		
+		  const indexed = catalog.map((m, idx) => ({
+		    idx,
+		    label: getMonsterEntryName(m, idx),
+		    rawName: String(m?.name ?? m?.n ?? '').trim()
+		  }));
+		
+		  indexed.sort((a, b) => a.label.localeCompare(b.label, 'ja'));
+		
+		  selectEl.innerHTML =
+		    '<option value="">ベースにする既存モンスターを選択...</option>' +
+		    indexed.map(item => `<option value="${escapeHtmlAttr(item.idx)}">${escapeHtmlAttr(item.label)}</option>`).join('');
+		
+		  if (prevVal !== '' && indexed.some(item => String(item.idx) === String(prevVal))) {
+		    selectEl.value = prevVal;
+		  } else {
+		    selectEl.value = '';
+		  }
+		}
+		
+		function extractStringList(val) {
+		  if (Array.isArray(val)) {
+		    return val
+		      .map(v => (typeof v === 'string' ? v.trim() : String(v?.name ?? v?.n ?? '').trim()))
+		      .filter(Boolean);
+		  }
+		  if (typeof val === 'string') {
+		    return val.split(/[,、，]/).map(s => s.trim()).filter(Boolean);
+		  }
+		  return [];
+		}
+		
+		function applyBaseMonsterToForm() {
+		  const mode = typeof getSelectedMonsterSizeMode === 'function'
+		    ? getSelectedMonsterSizeMode()
+		    : (document.querySelector('input[name="cm-size-mode"]:checked')?.value || 'S');
+		
+		  if (mode === 'BOTH') {
+		    alert('S・L両方（同時登録）では単独ベース反映は利用できません。SサイズまたはLサイズを選択してください。');
+		    return;
+		  }
+		
+		  const selectEl = document.getElementById('cm-base-monster-select');
+		  const catalog = getMonsterSourceCatalog();
+		  const idx = Number(selectEl?.value);
+		  const base = Number.isInteger(idx) && idx >= 0 ? catalog[idx] : null;
+		  if (!base) {
+		    alert('反映する既存モンスターを選択してください。');
+		    return;
+		  }
+		
+		  // 名前・系統・ランク
+		  const nameEl = document.getElementById('cm-name');
+		  if (nameEl && String(base?.name ?? base?.n ?? '').trim()) {
+		    nameEl.value = String(base.name ?? base.n).trim();
+		  }
+		
+		  const familyEl = document.getElementById('cm-family');
+		  if (familyEl && base?.family) {
+		    familyEl.value = base.family;
+		  }
+		
+		  const rankEl = document.getElementById('cm-rank');
+		  if (rankEl && base?.rank) {
+		    rankEl.value = base.rank;
+		  }
+		
+		  // ステータス基礎上限値（stats オブジェクトまたは直下プロパティに対応）
+		  const stats = base?.stats && typeof base.stats === 'object' ? base.stats : base;
+		  const statMap = {
+		    'cm-hp': stats?.hp ?? stats?.maxHp,
+		    'cm-mp': stats?.mp ?? stats?.maxMp,
+		    'cm-atk': stats?.atk ?? stats?.attack,
+		    'cm-def': stats?.def ?? stats?.defense,
+		    'cm-agi': stats?.agi ?? stats?.speed,
+		    'cm-wis': stats?.wis ?? stats?.wisdom
+		  };
+		  Object.entries(statMap).forEach(([id, val]) => {
+		    const el = document.getElementById(id);
+		    if (el && val !== undefined && val !== null && val !== '') {
+		      el.value = Number(val);
+		    }
+		  });
+		
+		  // 特性
+		  const traitsStr = extractStringList(base?.traits ?? base?.traitList).join(', ');
+		  const traitsInput = document.getElementById('cm-traits');
+		  if (traitsInput) {
+		    traitsInput.value = traitsStr;
+		  }
+		  if (typeof cmTraitsBySize !== 'undefined') {
+		    cmTraitsBySize.S = traitsStr;
+		    cmTraitsBySize.L = traitsStr;
+		  }
+		  if (typeof handleMonsterTraitsInput === 'function') {
+		    handleMonsterTraitsInput();
+		  } else if (typeof syncNewTraitSkillDetailBoxes === 'function') {
+		    syncNewTraitSkillDetailBoxes();
+		  }
+		
+		  // スキル
+		  const skillsStr = extractStringList(base?.skills ?? base?.skillList).join(', ');
+		  const skillsInput = document.getElementById('cm-skills');
+		  if (skillsInput) {
+		    skillsInput.value = skillsStr;
+		    skillsInput.dispatchEvent(new Event('input', { bubbles: true }));
+		  }
+		
+		  // 配合レシピ
+		  const breedEl = document.getElementById('cm-breed');
+		  if (breedEl) {
+		    const breedVal = base?.breed ?? base?.recipe ?? '';
+		    breedEl.value = Array.isArray(breedVal) ? breedVal.join(' × ') : String(breedVal || '');
+		  }
+		
+		  // 耐性（選択中の S または L に反映）
+		  const resistsSource = base?.resistsBySize?.[mode] ?? base?.resists?.[mode] ?? base?.resists ?? null;
+		  if (resistsSource && typeof resistsSource === 'object') {
+		    const grid = document.getElementById('cm-resists-grid');
+		    if (grid) {
+		      grid.querySelectorAll('[data-res-key], input[name^="cm-res-"], input[id^="cm-res-"]').forEach(input => {
+		        const key = input.dataset.resKey || input.name?.replace(/^cm-res-/, '') || input.id?.replace(/^cm-res-/, '');
+		        if (key && resistsSource[key] !== undefined) {
+		          input.value = resistsSource[key];
+		        }
+		      });
+		    }
+		  }
+		}
+	  
 		
 		refreshAllEntrySelectDropdowns();
   </script>
