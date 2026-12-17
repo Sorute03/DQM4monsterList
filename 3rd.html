@@ -8727,40 +8727,93 @@
 		  }).join('');
 		}
 		
+		function getActiveMonstersForFeatures() {
+		  const map = new Map();
+		
+		  const addMonster = (raw, markCustom = false) => {
+		    if (!raw || typeof raw !== 'object') return;
+		    if (raw.isBreedCalc === true || raw.origin === 'breed_calc') return;
+		
+		    const norm = typeof normalizeUnifiedMonster === 'function'
+		      ? normalizeUnifiedMonster(raw, raw.size || 'S')
+		      : raw;
+		    if (!norm || !norm.name) return;
+		
+		    const size = norm.size === 'L' ? 'L' : 'S';
+		    const resists = norm.resistsBySize?.[size] || norm.resists || raw.resists || {};
+		    const traits = norm.traitsBySize?.[size] || norm.traits || raw.traits || [];
+		
+		    const entry = {
+		      ...raw,
+		      ...norm,
+		      id: raw.id || norm.id || `${norm.name}_${size}`,
+		      size,
+		      stats: { ...(raw.stats || {}), ...(norm.stats || {}) },
+		      resists,
+		      res19: Array.isArray(raw.res19) ? raw.res19 : norm.res19,
+		      traits,
+		      skills: Array.isArray(norm.skills) ? norm.skills : (raw.skills || []),
+		      isCustom: Boolean(markCustom || raw.isCustom || norm.isCustom)
+		    };
+		
+		    map.set(entry.id, { ...(map.get(entry.id) || {}), ...entry });
+		  };
+		
+		  if (typeof CATALOG_MONSTERS !== 'undefined' && Array.isArray(CATALOG_MONSTERS)) {
+		    CATALOG_MONSTERS.forEach(m => addMonster(m, false));
+		  }
+		  if (typeof MONSTERS_LIST !== 'undefined' && Array.isArray(MONSTERS_LIST)) {
+		    MONSTERS_LIST.forEach(m => addMonster(m, false));
+		  }
+		  if (typeof CUSTOM_MONSTERS !== 'undefined' && Array.isArray(CUSTOM_MONSTERS)) {
+		    CUSTOM_MONSTERS.forEach(m => addMonster(m, true));
+		  }
+		
+		  return Array.from(map.values());
+		}
+		
 		function populateSelectOptions() {
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  const skillTrees = typeof SKILL_TREES !== 'undefined' && Array.isArray(SKILL_TREES) ? SKILL_TREES : [];
 		  const personalities = typeof PERSONALITIES !== 'undefined' && Array.isArray(PERSONALITIES) ? PERSONALITIES : [];
 		  const moveDb = typeof MOVE_DATABASE !== 'undefined' && MOVE_DATABASE && typeof MOVE_DATABASE === 'object' ? MOVE_DATABASE : {};
 		
 		  const monsterOpts = monsters.length > 0
-		    ? monsters.map(m => `<option value="${m.id}">${m.name} [${m.size || 'S'} / ${m.rank || '-'}]</option>`).join('')
+		    ? monsters.map(m => {
+		        const customBadge = m.isCustom ? ' [カスタム]' : '';
+		        return `<option value="${escapeHtmlAttr(m.id)}">${escapeHtmlAttr(m.name)} [${escapeHtmlAttr(m.size || 'S')} / ${escapeHtmlAttr(m.rank || '-')}]${escapeHtmlAttr(customBadge)}</option>`;
+		      }).join('')
 		    : '<option value="">（モンスター未登録）</option>';
 		
-		  const bldMon = document.getElementById('bld-monster');
-		  if (bldMon) bldMon.innerHTML = monsterOpts;
+		  const setSelectOptions = (el, html) => {
+		    if (!el) return;
+		    const prev = el.value;
+		    el.innerHTML = html;
+		    if (prev && Array.from(el.options).some(o => o.value === prev)) {
+		      el.value = prev;
+		    }
+		  };
+		
+		  setSelectOptions(document.getElementById('bld-monster'), monsterOpts);
 		
 		  for (let i = 0; i < 6; i++) {
-		    const slotEl = document.getElementById(`bld-slot-${i}`);
-		    if (slotEl) slotEl.innerHTML = monsterOpts;
+		    setSelectOptions(document.getElementById(`bld-slot-${i}`), monsterOpts);
 		  }
 		
-		  const compA = document.getElementById('compare-select-a');
-		  const compB = document.getElementById('compare-select-b');
-		  if (compA) compA.innerHTML = monsterOpts;
-		  if (compB) compB.innerHTML = monsterOpts;
+		  setSelectOptions(document.getElementById('compare-select-a'), monsterOpts);
+		  setSelectOptions(document.getElementById('compare-select-b'), monsterOpts);
 		
-		  const dmgAtk = document.getElementById('dmg-atk-monster');
-		  const dmgDef = document.getElementById('dmg-def-monster');
-		  if (dmgAtk) dmgAtk.innerHTML = monsterOpts;
-		  if (dmgDef) dmgDef.innerHTML = monsterOpts;
+		  setSelectOptions(document.getElementById('dmg-atk-monster'), monsterOpts);
+		  setSelectOptions(document.getElementById('dmg-def-monster'), monsterOpts);
 		
-		  const partySel = document.getElementById('party-add-monster');
-		  if (partySel) partySel.innerHTML = monsterOpts;
+		  setSelectOptions(document.getElementById('party-add-monster'), monsterOpts);
 		
 		  const persSel = document.getElementById('bld-personality');
 		  if (persSel) {
-		    persSel.innerHTML = personalities.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+		    setSelectOptions(
+		      persSel,
+		      personalities.map(p => `<option value="${escapeHtmlAttr(p.id)}">${escapeHtmlAttr(p.name)}</option>`).join('')
+		    );
 		  }
 		
 		  const allTokugiSet = new Set();
@@ -8768,24 +8821,33 @@
 		    (s.tokugis || []).forEach(t => {
 		      if (t) allTokugiSet.add(t);
 		    });
+		    (s.items || []).forEach(it => {
+		      const n = typeof it === 'string' ? it : it?.name;
+		      if (n) allTokugiSet.add(String(n).trim());
+		    });
 		  });
 		  const tokugiOpts = '<option value="">指定なし</option>' +
-		    Array.from(allTokugiSet).sort().map(t => `<option value="${t}">${t}</option>`).join('');
+		    Array.from(allTokugiSet).sort((a, b) => a.localeCompare(b, 'ja'))
+		      .map(t => `<option value="${escapeHtmlAttr(t)}">${escapeHtmlAttr(t)}</option>`).join('');
 		
-		  const req1 = document.getElementById('bld-req-tokugi-1');
-		  const req2 = document.getElementById('bld-req-tokugi-2');
-		  if (req1) req1.innerHTML = tokugiOpts;
-		  if (req2) req2.innerHTML = tokugiOpts;
+		  setSelectOptions(document.getElementById('bld-req-tokugi-1'), tokugiOpts);
+		  setSelectOptions(document.getElementById('bld-req-tokugi-2'), tokugiOpts);
 		
 		  const catSkillSel = document.getElementById('catalog-filter-skill');
 		  if (catSkillSel) {
-		    catSkillSel.innerHTML = '<option value="">すべてのスキル</option>' +
-		      skillTrees.map(s => `<option value="${s.name}">${s.name}</option>`).join('');
+		    setSelectOptions(
+		      catSkillSel,
+		      '<option value="">すべてのスキル</option>' +
+		      skillTrees.map(s => `<option value="${escapeHtmlAttr(s.name)}">${escapeHtmlAttr(s.name)}</option>`).join('')
+		    );
 		  }
 		
 		  const dmgSkillSel = document.getElementById('dmg-skill-select');
 		  if (dmgSkillSel) {
-		    dmgSkillSel.innerHTML = Object.keys(moveDb).map(k => `<option value="${k}">${k}</option>`).join('');
+		    setSelectOptions(
+		      dmgSkillSel,
+		      Object.keys(moveDb).map(k => `<option value="${escapeHtmlAttr(k)}">${escapeHtmlAttr(k)}</option>`).join('')
+		    );
 		  }
 		}
 		
@@ -8799,7 +8861,7 @@
 		}
 		
 		function onBuilderMonsterChange() {
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  const selVal = document.getElementById('bld-monster')?.value;
 		  const m = monsters.find(x => x.id === selVal);
 		  if (!m) return;
@@ -8812,7 +8874,7 @@
 		}
 		
 		function applyOptimalLineagePreset(statKey) {
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  if (monsters.length === 0) {
 		    if (typeof showToast === 'function') showToast('先にモンスターを追加してください');
 		    return;
@@ -8847,7 +8909,7 @@
 		  const area = document.getElementById('bld-result-area');
 		  if (!area) return;
 		
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  if (monsters.length === 0) {
 		    area.innerHTML = '<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">計算対象のモンスターが未登録です。「＋ モンスター追加」から登録してください。</div>';
 		    return;
@@ -8918,9 +8980,22 @@
 		  const useAcc = Boolean(document.getElementById('bld-use-acc')?.checked);
 		  const sortKey = document.getElementById('bld-sort')?.value || 'total';
 		
-		  const reqSkillsPool = skillTrees.filter(s =>
-		    (reqT1 && (s.tokugis || []).includes(reqT1)) || (reqT2 && (s.tokugis || []).includes(reqT2))
-		  );
+		  const getSkillTokugiList = s => {
+		    const arr = [];
+		    if (Array.isArray(s.tokugis)) arr.push(...s.tokugis);
+		    if (Array.isArray(s.items)) {
+		      s.items.forEach(it => {
+		        const n = typeof it === 'string' ? it : it?.name;
+		        if (n) arr.push(String(n).trim());
+		      });
+		    }
+		    return arr;
+		  };
+		
+		  const reqSkillsPool = skillTrees.filter(s => {
+		    const tks = getSkillTokugiList(s);
+		    return (reqT1 && tks.includes(reqT1)) || (reqT2 && tks.includes(reqT2));
+		  });
 		  const topStatSkills = [...skillTrees].sort((a, b) => {
 		    if (sortKey === 'total') {
 		      const sumA = Object.values(a.stats || {}).reduce((x, y) => x + (Number(y) || 0), 0);
@@ -8935,34 +9010,36 @@
 		    ? accSource
 		    : [{ name: 'なし', stats: { hp: 0, mp: 0, atk: 0, def: 0, agi: 0, wis: 0 }, res: {} }];
 		
+		  const baseRes = baseMon.resistsBySize?.[size] || baseMon.resists || {};
+		
 		  const combos = [];
 		  for (let i = 0; i < candidateSkills.length; i++) {
 		    for (let j = i + 1; j < candidateSkills.length; j++) {
 		      for (let k = j + 1; k < candidateSkills.length; k++) {
 		        const trio = [candidateSkills[i], candidateSkills[j], candidateSkills[k]];
 		        const combinedTokugis = new Set([
-		          ...(trio[0].tokugis || []),
-		          ...(trio[1].tokugis || []),
-		          ...(trio[2].tokugis || [])
+		          ...getSkillTokugiList(trio[0]),
+		          ...getSkillTokugiList(trio[1]),
+		          ...getSkillTokugiList(trio[2])
 		        ]);
 		        if (reqT1 && !combinedTokugis.has(reqT1)) continue;
 		        if (reqT2 && !combinedTokugis.has(reqT2)) continue;
 		
 		        accList.forEach(acc => {
-		          const resVal = ((baseMon.resists && baseMon.resists[reqResElem]) || 0) +
-		            (trio[0].res?.[reqResElem] || 0) +
-		            (trio[1].res?.[reqResElem] || 0) +
-		            (trio[2].res?.[reqResElem] || 0) +
-		            ((acc.res && acc.res[reqResElem]) || 0);
+		          const resVal = (Number(baseRes[reqResElem]) || 0) +
+		            (Number(trio[0].res?.[reqResElem]) || 0) +
+		            (Number(trio[1].res?.[reqResElem]) || 0) +
+		            (Number(trio[2].res?.[reqResElem]) || 0) +
+		            (Number(acc.res?.[reqResElem]) || 0);
 		          if (reqResElem && resVal < reqResVal) return;
 		
 		          const finalStats = {};
 		          statKeys.forEach(stKey => {
 		            finalStats[stKey] = coreStats[stKey] +
-		              (trio[0].stats?.[stKey] || 0) +
-		              (trio[1].stats?.[stKey] || 0) +
-		              (trio[2].stats?.[stKey] || 0) +
-		              (acc.stats?.[stKey] || 0);
+		              (Number(trio[0].stats?.[stKey]) || 0) +
+		              (Number(trio[1].stats?.[stKey]) || 0) +
+		              (Number(trio[2].stats?.[stKey]) || 0) +
+		              (Number(acc.stats?.[stKey]) || 0);
 		          });
 		          finalStats.total = Object.values(finalStats).reduce((a, b) => a + b, 0);
 		
@@ -8978,7 +9055,7 @@
 		  area.innerHTML = `
 		    <div class="bg-slate-50 rounded-xl p-4 border border-slate-200 space-y-2">
 		      <div class="flex flex-wrap items-center justify-between gap-2">
-		        <span class="text-xs font-bold text-slate-800">素体（${baseMon.name}）＋配合血統＋性格（${persObj.name}）反映後</span>
+		        <span class="text-xs font-bold text-slate-800">素体（${escapeHtmlAttr(baseMon.name)}）＋配合血統＋性格（${escapeHtmlAttr(persObj.name)}）反映後</span>
 		        <span class="text-xs px-2 py-0.5 rounded ${diversityBonus > 0 ? 'bg-emerald-100 text-emerald-800 font-semibold' : 'bg-slate-200 text-slate-600'}">
 		          祖父母系統数: ${gpFamilies.size}/4種（ボーナス +${diversityBonus}）
 		        </span>
@@ -9001,9 +9078,9 @@
 		          <div class="p-3.5 rounded-xl border border-slate-200 bg-white space-y-2 text-xs">
 		            <div class="flex flex-wrap items-center justify-between gap-2">
 		              <div class="font-bold text-indigo-700">
-		                #${i + 1} [${c.trio[0].name}] ＋ [${c.trio[1].name}] ＋ [${c.trio[2].name}]
+		                #${i + 1} [${escapeHtmlAttr(c.trio[0].name)}] ＋ [${escapeHtmlAttr(c.trio[1].name)}] ＋ [${escapeHtmlAttr(c.trio[2].name)}]
 		              </div>
-		              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">装備: ${c.acc.name}</span>
+		              <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">装備: ${escapeHtmlAttr(c.acc.name)}</span>
 		            </div>
 		            <div class="grid grid-cols-3 sm:grid-cols-7 gap-1.5 font-mono">
 		              <div class="bg-slate-50 px-2 py-1 rounded">HP: <strong>${c.finalStats.hp}</strong></div>
@@ -9025,7 +9102,7 @@
 		  const container = document.getElementById('compare-content');
 		  if (!container) return;
 		
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  if (monsters.length < 2) {
 		    container.innerHTML = '<div class="p-6 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">見比べ比較には2体以上のモンスター登録が必要です。</div>';
 		    return;
@@ -9052,10 +9129,10 @@
 		        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
 		          <div class="flex items-center justify-between">
 		            <span class="text-xs font-bold px-2 py-0.5 rounded ${idx === 0 ? 'bg-indigo-600 text-white' : 'bg-rose-600 text-white'}">${idx === 0 ? 'モンスター A' : 'モンスター B'}</span>
-		            <span class="text-xs text-slate-600">${m.family || '-'} / ${m.rank || '-'}ランク / ${m.size || 'S'}サイズ</span>
+		            <span class="text-xs text-slate-600">${escapeHtmlAttr(m.family || '-')} / ${escapeHtmlAttr(m.rank || '-')}ランク / ${escapeHtmlAttr(m.size || 'S')}サイズ</span>
 		          </div>
-		          <h3 class="text-base font-bold text-slate-900">${m.name}</h3>
-		          <div class="text-xs text-slate-700">特性: ${(m.traits || []).join(' / ') || '-'}</div>
+		          <h3 class="text-base font-bold text-slate-900">${escapeHtmlAttr(m.name)}</h3>
+		          <div class="text-xs text-slate-700">特性: ${escapeHtmlAttr((m.traits || []).join(' / ') || '-')}</div>
 		        </div>
 		      `).join('')}
 		    </div>
@@ -9065,8 +9142,8 @@
 		        <thead>
 		          <tr class="bg-slate-50 border-b border-slate-200">
 		            <th class="py-2.5 px-3">項目</th>
-		            <th class="py-2.5 px-3 text-indigo-700">${mA.name} (${mA.size || 'S'})</th>
-		            <th class="py-2.5 px-3 text-rose-700">${mB.name} (${mB.size || 'S'})</th>
+		            <th class="py-2.5 px-3 text-indigo-700">${escapeHtmlAttr(mA.name)} (${escapeHtmlAttr(mA.size || 'S')})</th>
+		            <th class="py-2.5 px-3 text-rose-700">${escapeHtmlAttr(mB.name)} (${escapeHtmlAttr(mB.size || 'S')})</th>
 		            <th class="py-2.5 px-3">差分 (A - B)</th>
 		          </tr>
 		        </thead>
@@ -9076,7 +9153,7 @@
 		            const diffCls = diff > 0 ? 'text-emerald-600 font-bold' : diff < 0 ? 'text-rose-600 font-bold' : 'text-slate-500';
 		            return `
 		              <tr>
-		                <td class="py-2 px-3 font-semibold">${label}</td>
+		                <td class="py-2 px-3 font-semibold">${escapeHtmlAttr(label)}</td>
 		                <td class="py-2 px-3 font-mono ${vA > vB ? 'font-bold text-indigo-700' : ''}">${vA}</td>
 		                <td class="py-2 px-3 font-mono ${vB > vA ? 'font-bold text-rose-700' : ''}">${vB}</td>
 		                <td class="py-2 px-3 font-mono ${diffCls}">${diff > 0 ? '+' + diff : diff}</td>
@@ -9089,7 +9166,7 @@
 		            const diff = rA - rB;
 		            return `
 		              <tr>
-		                <td class="py-1.5 px-3 text-slate-600">耐性: ${rLabel}</td>
+		                <td class="py-1.5 px-3 text-slate-600">耐性: ${escapeHtmlAttr(rLabel)}</td>
 		                <td class="py-1.5 px-3 font-mono">${rA}</td>
 		                <td class="py-1.5 px-3 font-mono">${rB}</td>
 		                <td class="py-1.5 px-3 font-mono text-slate-500">${diff > 0 ? '+' + diff : diff}</td>
@@ -9106,7 +9183,7 @@
 		  const resBox = document.getElementById('dmg-calc-result');
 		  if (!resBox) return;
 		
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  if (monsters.length === 0) {
 		    resBox.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">攻撃側・防御側として使うモンスターを登録してください。</div>';
 		    return;
@@ -9166,7 +9243,8 @@
 		    rawDmg = ((move.base || 0) + lv * 1.5) * mult;
 		  }
 		
-		  const rawRes = ((defM.resists && defM.resists[move.elem]) ?? 0) - brkDrop;
+		  const defResMap = defM.resistsBySize?.[defM.size] || defM.resists || {};
+		  const rawRes = (defResMap[move.elem] ?? 0) - brkDrop;
 		  const resFactor = Math.max(-0.25, 1 - rawRes / 100);
 		
 		  let totalMult = rocketMult * guardMult * fubahaMult * resFactor;
@@ -9186,7 +9264,7 @@
 		  resBox.innerHTML = `
 		    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 		      <div>
-		        <div class="text-xs text-slate-600">${atkM.name} → ${defM.name}（最大HP ${defHp}）</div>
+		        <div class="text-xs text-slate-600">${escapeHtmlAttr(atkM.name)} → ${escapeHtmlAttr(defM.name)}（最大HP ${defHp}）</div>
 		        <div class="text-2xl font-bold text-indigo-700 font-mono mt-1">
 		          ${minDmg} ～ ${maxDmg} <span class="text-sm font-normal text-slate-700">ダメージ（平均 ${avgDmg}）</span>
 		        </div>
@@ -9198,9 +9276,9 @@
 		    </div>
 		  `;
 		}
-	
-	    function getPartyUsedSlots(side) {
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		
+		function getPartyUsedSlots(side) {
+		  const monsters = getActiveMonstersForFeatures();
 		  const members = Array.isArray(partyState?.[side]) ? partyState[side] : [];
 		  return members.reduce((sum, id) => {
 		    const m = monsters.find(x => x.id === id);
@@ -9209,7 +9287,7 @@
 		}
 		
 		async function addPartyMember(side) {
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		  const id = document.getElementById('party-add-monster')?.value;
 		  const m = monsters.find(x => x.id === id);
 		  if (!m) {
@@ -9234,7 +9312,7 @@
 		}
 		
 		function renderPartyPanels() {
-		  const monsters = Array.isArray(CATALOG_MONSTERS) ? CATALOG_MONSTERS : [];
+		  const monsters = getActiveMonstersForFeatures();
 		
 		  ['ally', 'enemy'].forEach(side => {
 		    const used = getPartyUsedSlots(side);
@@ -9256,8 +9334,8 @@
 		      return `
 		        <div class="flex items-center justify-between bg-white p-2.5 rounded-lg border border-slate-200 text-xs">
 		          <div>
-		            <span class="font-bold text-slate-900">${m.name}</span>
-		            <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${m.size || 'S'} (${m.size === 'L' ? 2 : 1}枠)</span>
+		            <span class="font-bold text-slate-900">${escapeHtmlAttr(m.name)}</span>
+		            <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHtmlAttr(m.size || 'S')} (${m.size === 'L' ? 2 : 1}枠)</span>
 		            <span class="ml-1 text-slate-500">HP:${m.stats?.hp ?? 0} 攻:${m.stats?.atk ?? 0} 早:${m.stats?.agi ?? 0}</span>
 		          </div>
 		          <button type="button" onclick="removePartyMember('${side}', ${idx})" class="px-2 py-1 text-rose-600 hover:bg-rose-50 rounded">削除</button>
@@ -9270,7 +9348,8 @@
 		    const m = monsters.find(x => x.id === id);
 		    if (!m) return sum;
 		    const stSum = Object.values(m.stats || {}).reduce((a, b) => a + (Number(b) || 0), 0);
-		    const resVals = Object.values(m.resists || {});
+		    const resObj = m.resistsBySize?.[m.size] || m.resists || {};
+		    const resVals = Object.values(resObj);
 		    const resAvg = resVals.length > 0 ? resVals.reduce((a, b) => a + (Number(b) || 0), 0) / resVals.length : 0;
 		    return sum + stSum + resAvg * 8;
 		  }, 0);
@@ -11943,6 +12022,195 @@
 	  
 				  
 		refreshAllEntrySelectDropdowns();
+
+
+
+
+		const DQM3_IDB_NAME = 'dqm_3rd_db_v3';
+		const DQM3_IDB_STORE = 'keyval';
+		
+		function openDqm3IndexedDb() {
+		  return new Promise((resolve, reject) => {
+		    if (typeof indexedDB === 'undefined') {
+		      reject(new Error('IndexedDB is not supported in this environment.'));
+		      return;
+		    }
+		    const req = indexedDB.open(DQM3_IDB_NAME);
+		    req.onupgradeneeded = () => {
+		      const db = req.result;
+		      if (!db.objectStoreNames.contains(DQM3_IDB_STORE)) {
+		        db.createObjectStore(DQM3_IDB_STORE);
+		      }
+		    };
+		    req.onsuccess = () => resolve(req.result);
+		    req.onerror = () => reject(req.error || new Error('Failed to open IndexedDB'));
+		  });
+		}
+		
+		async function readFromIndexedDb(key, fallback = null) {
+		  if (typeof idbGet === 'function') {
+		    try {
+		      const val = await idbGet(key, fallback);
+		      if (val !== undefined && val !== null) return val;
+		    } catch (_) {}
+		  }
+		
+		  try {
+		    const db = await openDqm3IndexedDb();
+		    const storeName = db.objectStoreNames.contains(DQM3_IDB_STORE)
+		      ? DQM3_IDB_STORE
+		      : db.objectStoreNames[0];
+		    if (!storeName) return fallback;
+		
+		    return await new Promise((resolve, reject) => {
+		      const tx = db.transaction(storeName, 'readonly');
+		      const store = tx.objectStore(storeName);
+		      const req = store.get(key);
+		      req.onsuccess = () => resolve(req.result !== undefined ? req.result : fallback);
+		      req.onerror = () => reject(req.error);
+		    });
+		  } catch (_) {
+		    return fallback;
+		  }
+		}
+		
+		async function writeToIndexedDb(key, value) {
+		  if (typeof idbSet === 'function') {
+		    try {
+		      await idbSet(key, value);
+		    } catch (_) {}
+		  }
+		
+		  try {
+		    const db = await openDqm3IndexedDb();
+		    const storeName = db.objectStoreNames.contains(DQM3_IDB_STORE)
+		      ? DQM3_IDB_STORE
+		      : db.objectStoreNames[0];
+		    if (!storeName) return false;
+		
+		    return await new Promise((resolve, reject) => {
+		      const tx = db.transaction(storeName, 'readwrite');
+		      const store = tx.objectStore(storeName);
+		      const req = store.put(value, key);
+		      req.onsuccess = () => resolve(true);
+		      req.onerror = () => reject(req.error);
+		    });
+		  } catch (_) {
+		    return false;
+		  }
+		}
+
+
+	  
+		const BREED_CALC_IDB_KEY = 'breed_calc_monsters';
+		const BREED_CALC_MONSTERS = [];
+		
+		async function loadBreedCalcMonstersFromIdb() {
+		  const saved = await readFromIndexedDb(BREED_CALC_IDB_KEY, []);
+		  const list = Array.isArray(saved)
+		    ? saved
+		        .map(item =>
+		          typeof normalizeBreedCalcMonster === 'function'
+		            ? normalizeBreedCalcMonster(item)
+		            : item
+		        )
+		        .filter(Boolean)
+		    : [];
+		
+		  BREED_CALC_MONSTERS.length = 0;
+		  BREED_CALC_MONSTERS.push(...list);
+		
+		  if (typeof renderBreedCalcSavedList === 'function') {
+		    renderBreedCalcSavedList();
+		  }
+		  return BREED_CALC_MONSTERS;
+		}
+		
+		async function saveBreedCalcMonsterToIdb(rawMonster) {
+		  const entry = typeof normalizeBreedCalcMonster === 'function'
+		    ? normalizeBreedCalcMonster(rawMonster, rawMonster?.size || 'S')
+		    : rawMonster;
+		  if (!entry) return null;
+		
+		  const idx = BREED_CALC_MONSTERS.findIndex(
+		    m => m.id === entry.id || (m.name === entry.name && m.size === entry.size)
+		  );
+		
+		  if (idx >= 0) {
+		    BREED_CALC_MONSTERS[idx] = {
+		      ...BREED_CALC_MONSTERS[idx],
+		      ...entry,
+		      id: BREED_CALC_MONSTERS[idx].id || entry.id,
+		      isCustom: false,
+		      isBreedCalc: true,
+		      origin: 'breed_calc'
+		    };
+		  } else {
+		    BREED_CALC_MONSTERS.push(entry);
+		  }
+		
+		  await writeToIndexedDb(BREED_CALC_IDB_KEY, BREED_CALC_MONSTERS);
+		
+		  if (typeof renderBreedCalcSavedList === 'function') {
+		    renderBreedCalcSavedList();
+		  }
+		  return idx >= 0 ? BREED_CALC_MONSTERS[idx] : entry;
+		}
+		
+		async function deleteBreedCalcMonsterFromIdb(idOrName) {
+		  const filtered = BREED_CALC_MONSTERS.filter(
+		    m => m.id !== idOrName && m.name !== idOrName
+		  );
+		  BREED_CALC_MONSTERS.length = 0;
+		  BREED_CALC_MONSTERS.push(...filtered);
+		
+		  await writeToIndexedDb(BREED_CALC_IDB_KEY, BREED_CALC_MONSTERS);
+		
+		  if (typeof renderBreedCalcSavedList === 'function') {
+		    renderBreedCalcSavedList();
+		  }
+		}
+		
+		async function importBreedCalcMonstersJsonToIdb(jsonText, merge = true) {
+		  const parsed = JSON.parse(jsonText);
+		  const rawList = Array.isArray(parsed)
+		    ? parsed
+		    : Array.isArray(parsed?.breedCalcMonsters)
+		      ? parsed.breedCalcMonsters
+		      : Array.isArray(parsed?.monsters)
+		        ? parsed.monsters
+		        : parsed && typeof parsed === 'object'
+		          ? [parsed]
+		          : [];
+		
+		  const incoming = rawList
+		    .map(item =>
+		      typeof normalizeBreedCalcMonster === 'function'
+		        ? normalizeBreedCalcMonster(item, item?.size || 'S')
+		        : item
+		    )
+		    .filter(Boolean);
+		
+		  if (incoming.length === 0) {
+		    throw new Error('逆算モンスターとして取り込めるデータがありません。');
+		  }
+		
+		  const baseList = merge ? [...BREED_CALC_MONSTERS] : [];
+		  const map = new Map();
+		  baseList.forEach(m => map.set(`${m.name}__${m.size}__${m.id}`, m));
+		  incoming.forEach(m => map.set(`${m.name}__${m.size}__${m.id}`, m));
+		
+		  const nextList = Array.from(map.values());
+		  BREED_CALC_MONSTERS.length = 0;
+		  BREED_CALC_MONSTERS.push(...nextList);
+		
+		  await writeToIndexedDb(BREED_CALC_IDB_KEY, BREED_CALC_MONSTERS);
+		
+		  if (typeof renderBreedCalcSavedList === 'function') {
+		    renderBreedCalcSavedList();
+		  }
+		  return BREED_CALC_MONSTERS;
+		}	  
   </script>
 </body>
 </html>
