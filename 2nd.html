@@ -397,82 +397,6 @@
         </div>
       </div>
 
-      <!-- 計算式・呪文/斬撃/ブレス/レベル依存 証言・テーブル編集パネル -->
-      <details class="bg-white border border-[#cbd5e1] rounded-lg overflow-hidden shadow-xs">
-        <summary class="px-4 py-2.5 bg-[#f8fafc] cursor-pointer text-xs font-bold text-[#0f172a] flex items-center justify-between">
-          <span>計算式・呪文テーブル・証言メモの編集（物理 / 呪文 / ブレス・体技 / レベル依存 / 乱数・上限）</span>
-          <span class="text-[11px] font-normal text-[#1d4ed8]">クリックで開閉</span>
-        </summary>
-        <div class="p-4 space-y-4 text-xs border-t border-[#cbd5e1]">
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <label class="space-y-1">
-              <span class="block font-semibold text-[#334155]">物理基本式（atk, def使用可）</span>
-              <input id="dmg-formula-phys" type="text" value="atk / 2 - def / 4" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
-            </label>
-            <label class="space-y-1">
-              <span class="block font-semibold text-[#334155]">物理乱数幅（例: 0.0625 = ±1/16）</span>
-              <input id="dmg-jitter-phys" type="number" step="0.005" min="0" max="0.5" value="0.0625" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
-            </label>
-            <label class="space-y-1">
-              <span class="block font-semibold text-[#334155]">呪文乱数幅（例: 0.05 = ±5%）</span>
-              <input id="dmg-jitter-spell" type="number" step="0.005" min="0" max="0.5" value="0.05" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
-            </label>
-          </div>
-
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <label class="space-y-1">
-              <span class="block font-semibold text-[#334155]">会心時 守備無視倍率（例: 1.0 = 攻撃力そのまま）</span>
-              <input id="dmg-crit-atk-mult" type="number" step="0.05" min="0" value="1.0" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
-            </label>
-            <label class="space-y-1">
-              <span class="block font-semibold text-[#334155]">多段ヒット補正範囲（min,max）</span>
-              <input id="dmg-multi-jitter" type="text" value="-1,2" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
-            </label>
-            <label class="space-y-1">
-              <span class="block font-semibold text-[#334155]">デフォルト1ヒット上限</span>
-              <input id="dmg-cap-default" type="number" min="1" value="99999" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
-            </label>
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <span class="font-bold text-[#0f172a]">技・呪文テーブル編集（下限〜上限 / 基本ダメ範囲 / 倍率 / ヒット数 / 上限 / 証言メモ）</span>
-              <div class="flex gap-2">
-                <button type="button" onclick="addDamageMoveRow()" class="px-2.5 py-1 rounded bg-[#1d4ed8] text-white font-semibold hover:bg-[#1e40af]">＋ 技を追加</button>
-                <button type="button" onclick="resetDamageRulesToDefault()" class="px-2.5 py-1 rounded border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f8fafc]">初期表に戻す</button>
-              </div>
-            </div>
-            <div class="overflow-x-auto border border-[#cbd5e1] rounded">
-              <table class="w-full text-left border-collapse text-[11px]">
-                <thead>
-                  <tr class="bg-[#f1f5f9] border-b border-[#cbd5e1]">
-                    <th class="py-1.5 px-2">技名</th>
-                    <th class="py-1.5 px-1.5">種別</th>
-                    <th class="py-1.5 px-1.5">属性</th>
-                    <th class="py-1.5 px-1.5">MP</th>
-                    <th class="py-1.5 px-1.5">WIS下限</th>
-                    <th class="py-1.5 px-1.5">WIS上限</th>
-                    <th class="py-1.5 px-1.5">基本Min</th>
-                    <th class="py-1.5 px-1.5">基本Max</th>
-                    <th class="py-1.5 px-1.5">倍率</th>
-                    <th class="py-1.5 px-1.5">Hits</th>
-                    <th class="py-1.5 px-1.5">上限</th>
-                    <th class="py-1.5 px-2">証言・計算メモ</th>
-                    <th class="py-1.5 px-1.5">削除</th>
-                  </tr>
-                </thead>
-                <tbody id="dmg-move-rules-tbody" class="divide-y divide-[#e2e8f0]"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="space-y-1">
-            <label for="dmg-testimony-notes" class="block font-semibold text-[#334155]">検証・証言メモ（バイキルト / スカラ / フバーハ / 超キラー / 暴走など）</label>
-            <textarea id="dmg-testimony-notes" rows="3" onchange="onDamageFormulaConfigChange()" class="w-full p-2.5 border border-[#94a3b8] rounded bg-white font-mono text-[11px]"></textarea>
-          </div>
-        </div>
-      </details>
-
       <!-- ダメージ範囲・確定数・計算内訳 -->
       <div id="dmg-calc-result" class="bg-white border border-[#cbd5e1] rounded-lg p-4 space-y-3 shadow-xs"></div>
 
@@ -663,6 +587,51 @@
               <div><label for="ec-acc-def" class="block text-[11px] text-slate-500">守備</label><input id="ec-acc-def" type="number" value="0" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
               <div><label for="ec-acc-agi" class="block text-[11px] text-slate-500">素早</label><input id="ec-acc-agi" type="number" value="0" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
               <div><label for="ec-acc-wis" class="block text-[11px] text-slate-500">賢さ</label><input id="ec-acc-wis" type="number" value="0" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
+            </div>
+          </div>
+
+          <div id="ec-tokugi-formula-fields" class="hidden space-y-3 bg-amber-50/50 p-3.5 rounded-xl border border-amber-200">
+            <div class="font-bold text-slate-800">計算式・範囲・証言設定（ダメージ計算機連動）</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div>
+                <label for="ec-tokugi-calc-mode" class="block text-[11px] font-semibold text-slate-600 mb-0.5">計算方式</label>
+                <select id="ec-tokugi-calc-mode" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                  <option value="phys">物理（式/倍率/多段）</option>
+                  <option value="spell">呪文（WIS線形補間）</option>
+                  <option value="breath">ブレス（範囲乱数）</option>
+                  <option value="level">Lv依存</option>
+                </select>
+              </div>
+              <div><label for="ec-tokugi-wis-min" class="block text-[11px] font-semibold text-slate-600 mb-0.5">WIS下限</label><input id="ec-tokugi-wis-min" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-wis-max" class="block text-[11px] font-semibold text-slate-600 mb-0.5">WIS上限</label><input id="ec-tokugi-wis-max" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div><label for="ec-tokugi-base-min" class="block text-[11px] font-semibold text-slate-600 mb-0.5">基本Min</label><input id="ec-tokugi-base-min" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-base-max" class="block text-[11px] font-semibold text-slate-600 mb-0.5">基本Max</label><input id="ec-tokugi-base-max" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-hits" class="block text-[11px] font-semibold text-slate-600 mb-0.5">ヒット数</label><input id="ec-tokugi-hits" type="number" min="1" value="1" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-cap" class="block text-[11px] font-semibold text-slate-600 mb-0.5">1ヒット上限</label><input id="ec-tokugi-cap" type="number" min="1" value="99999" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><label for="ec-tokugi-phys-formula" class="block text-[11px] font-semibold text-slate-600 mb-0.5">物理基本式（任意）</label><input id="ec-tokugi-phys-formula" type="text" placeholder="例: atk / 2 - def / 4" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-tokugi-testimony" type="text" placeholder="例: WIS50以下15, 499以上115, ±5%" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
+            </div>
+          </div>
+
+          <div id="ec-trait-formula-fields" class="hidden space-y-2 bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200">
+            <div class="font-bold text-slate-800">特性の計算補正・証言設定</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div><label for="ec-trait-dmg-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">与ダメ倍率</label><input id="ec-trait-dmg-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-trait-def-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">被ダメ倍率</label><input id="ec-trait-def-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-trait-res-mod" class="block text-[11px] font-semibold text-slate-600 mb-0.5">耐性補正</label><input id="ec-trait-res-mod" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+            </div>
+            <div><label for="ec-trait-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-trait-testimony" type="text" placeholder="例: コツ1.15倍 / メタルボディ1/3" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
+          </div>
+
+          <div id="ec-skill-formula-fields" class="hidden space-y-2 bg-indigo-50/50 p-3.5 rounded-xl border border-indigo-200">
+            <div class="font-bold text-slate-800">スキルの計算補正・証言設定</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><label for="ec-skill-dmg-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">スキル威力倍率</label><input id="ec-skill-dmg-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-skill-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-skill-testimony" type="text" placeholder="例: 習得特技の補正メモ" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
             </div>
           </div>
 
@@ -1137,6 +1106,9 @@
       document.getElementById('ec-edit-id').value = editId || '';
 
       document.getElementById('ec-tokugi-fields').classList.toggle('hidden', kind !== 'tokugi');
+      document.getElementById('ec-tokugi-formula-fields').classList.toggle('hidden', kind !== 'tokugi');
+      document.getElementById('ec-trait-formula-fields').classList.toggle('hidden', kind !== 'trait');
+      document.getElementById('ec-skill-formula-fields').classList.toggle('hidden', kind !== 'skill');
       document.getElementById('ec-skill-lineup-wrap').classList.toggle('hidden', kind !== 'skill');
       document.getElementById('ec-accessory-fields').classList.toggle('hidden', kind !== 'accessory');
 
@@ -1153,6 +1125,21 @@
       document.getElementById('ec-tokugi-target').value = '敵単体';
       document.getElementById('ec-tokugi-mult').value = '1.3';
       document.getElementById('ec-tokugi-base').value = '0';
+      document.getElementById('ec-tokugi-calc-mode').value = 'phys';
+      document.getElementById('ec-tokugi-wis-min').value = '0';
+      document.getElementById('ec-tokugi-wis-max').value = '0';
+      document.getElementById('ec-tokugi-base-min').value = '0';
+      document.getElementById('ec-tokugi-base-max').value = '0';
+      document.getElementById('ec-tokugi-hits').value = '1';
+      document.getElementById('ec-tokugi-cap').value = '99999';
+      document.getElementById('ec-tokugi-phys-formula').value = damageRulesState.physFormula || 'atk / 2 - def / 4';
+      document.getElementById('ec-tokugi-testimony').value = '';
+      document.getElementById('ec-trait-dmg-mult').value = '1.0';
+      document.getElementById('ec-trait-def-mult').value = '1.0';
+      document.getElementById('ec-trait-res-mod').value = '0';
+      document.getElementById('ec-trait-testimony').value = '';
+      document.getElementById('ec-skill-dmg-mult').value = '1.0';
+      document.getElementById('ec-skill-testimony').value = '';
       ['hp','mp','atk','def','agi','wis'].forEach(k => { document.getElementById(`ec-acc-${k}`).value = '0'; });
 
       if (editId) {
@@ -1161,7 +1148,23 @@
           if (item) {
             document.getElementById('ec-name').value = item.name;
             document.getElementById('ec-description').value = item.desc || '';
+            const rule = damageRulesState.moves?.[item.name] || {};
+            document.getElementById('ec-tokugi-calc-mode').value = item.calcMode || rule.type || (item.kind === '呪文' ? 'spell' : (item.kind === 'ブレス' ? 'breath' : 'phys'));
+            document.getElementById('ec-tokugi-wis-min').value = String(item.wisMin ?? rule.wisMin ?? 0);
+            document.getElementById('ec-tokugi-wis-max').value = String(item.wisMax ?? rule.wisMax ?? 0);
+            document.getElementById('ec-tokugi-base-min').value = String(item.baseMin ?? rule.baseMin ?? 0);
+            document.getElementById('ec-tokugi-base-max').value = String(item.baseMax ?? rule.baseMax ?? 0);
+            document.getElementById('ec-tokugi-hits').value = String(item.hits ?? rule.hits ?? 1);
+            document.getElementById('ec-tokugi-cap').value = String(item.cap ?? rule.cap ?? 99999);
+            document.getElementById('ec-tokugi-phys-formula').value = item.physFormula || damageRulesState.physFormula || 'atk / 2 - def / 4';
+            document.getElementById('ec-tokugi-testimony').value = item.testimony || rule.note || '';
+            document.getElementById('ec-trait-dmg-mult').value = String(item.dmgMult ?? 1.0);
+            document.getElementById('ec-trait-def-mult').value = String(item.defMult ?? 1.0);
+            document.getElementById('ec-trait-res-mod').value = String(item.resMod ?? 0);
+            document.getElementById('ec-trait-testimony').value = item.testimony || '';
             document.getElementById('ec-skill-lineup').value = (item.items || []).map(i => `${i.name}_${i.sp}`).join('\n');
+            document.getElementById('ec-skill-dmg-mult').value = String(item.dmgMult ?? 1.0);
+            document.getElementById('ec-skill-testimony').value = item.testimony || '';
           }
         } else if (kind === 'trait') {
           const item = TRAITS_LIST.find(x => x.id === editId);
@@ -1240,16 +1243,18 @@
           });
         if (editId) {
           const target = SKILL_TREES.find(x => x.id === editId);
-          if (target) Object.assign(target, { name, desc, items });
+          const skExtra = { dmgMult: Number(document.getElementById('ec-skill-dmg-mult').value) || 1.0, testimony: document.getElementById('ec-skill-testimony').value.trim() };
+          if (target) Object.assign(target, { name, desc, items, ...skExtra });
         } else {
-          SKILL_TREES.push({ id: uid('sk'), name, desc, items });
+          SKILL_TREES.push({ id: uid('sk'), name, desc, items, dmgMult: Number(document.getElementById('ec-skill-dmg-mult').value) || 1.0, testimony: document.getElementById('ec-skill-testimony').value.trim() });
         }
       } else if (kind === 'trait') {
         if (editId) {
           const target = TRAITS_LIST.find(x => x.id === editId);
-          if (target) Object.assign(target, { name, desc });
+          const trExtra = { dmgMult: Number(document.getElementById('ec-trait-dmg-mult').value) || 1.0, defMult: Number(document.getElementById('ec-trait-def-mult').value) || 1.0, resMod: Number(document.getElementById('ec-trait-res-mod').value) || 0, testimony: document.getElementById('ec-trait-testimony').value.trim() };
+          if (target) Object.assign(target, { name, desc, ...trExtra });
         } else {
-          TRAITS_LIST.push({ id: uid('t'), name, desc });
+          TRAITS_LIST.push({ id: uid('t'), name, desc, dmgMult: Number(document.getElementById('ec-trait-dmg-mult').value) || 1.0, defMult: Number(document.getElementById('ec-trait-def-mult').value) || 1.0, resMod: Number(document.getElementById('ec-trait-res-mod').value) || 0, testimony: document.getElementById('ec-trait-testimony').value.trim() });
         }
       } else if (kind === 'tokugi') {
         const payload = {
@@ -1261,8 +1266,34 @@
           target: document.getElementById('ec-tokugi-target').value.trim() || '敵単体',
           mult: Number(document.getElementById('ec-tokugi-mult').value) || 1.0,
           base: Number(document.getElementById('ec-tokugi-base').value) || 0,
+          calcMode: document.getElementById('ec-tokugi-calc-mode').value,
+          wisMin: Number(document.getElementById('ec-tokugi-wis-min').value) || 0,
+          wisMax: Number(document.getElementById('ec-tokugi-wis-max').value) || 0,
+          baseMin: Number(document.getElementById('ec-tokugi-base-min').value) || 0,
+          baseMax: Number(document.getElementById('ec-tokugi-base-max').value) || 0,
+          hits: Math.max(1, Number(document.getElementById('ec-tokugi-hits').value) || 1),
+          cap: Math.max(1, Number(document.getElementById('ec-tokugi-cap').value) || 99999),
+          physFormula: document.getElementById('ec-tokugi-phys-formula').value.trim(),
+          testimony: document.getElementById('ec-tokugi-testimony').value.trim(),
           desc
         };
+        damageRulesState.moves[name] = {
+          type: payload.calcMode,
+          elem: payload.element,
+          mp: payload.mp,
+          wisMin: payload.wisMin,
+          wisMax: payload.wisMax,
+          baseMin: payload.baseMin,
+          baseMax: payload.baseMax,
+          mult: payload.mult,
+          hits: payload.hits,
+          cap: payload.cap,
+          note: payload.testimony || desc
+        };
+        if (payload.calcMode === 'phys' && payload.physFormula) {
+          damageRulesState.physFormula = payload.physFormula;
+        }
+        saveDamageRulesState();
         if (editId) {
           const target = TOKUGI_LIST.find(x => x.id === editId);
           if (target) Object.assign(target, payload);
