@@ -13518,6 +13518,124 @@
 		    recommendedActions: recommendedBySlot
 		  };
 		}
+
+
+	  	// float32 誤差吸収付きの切り捨て
+		function truncF32(v) {
+		  const f = Math.fround;
+		  return Math.trunc(f(f(v) + f(v < 0 ? -0.0001 : 0.0001)));
+		}
+		
+		// 段階補正（percent: 1段階あたりの%, flatAdd: プラス時のみ1段階ごとに加算）
+		function applyStageStatF32(baseVal, stage, pct, flatAdd = 0) {
+		  const v = Number(baseVal) || 0;
+		  const s = Math.max(-2, Math.min(2, Number(stage) || 0));
+		  if (!s) return v;
+		  const f = Math.fround;
+		  const rate = f(1 + f(s * f(pct * f(0.01))));
+		  const r = Math.max(1, truncF32(v * rate));
+		  return s > 0 ? r + s * flatAdd : r;
+		}
+		
+		// 戦闘中ステータス（秘めたるチカラ → 段階 → ちからため の順で都度切り捨て）
+		function calcBattleStatF32(baseVal, { roundNum = 1, hasSecret = false, stage = 0, statKind = 'atk', isPowerCharge = false } = {}) {
+		  let v = Number(baseVal) || 0;
+		  if (hasSecret) {
+		    const sr = roundNum >= 6 ? 1.5 : (roundNum >= 3 ? 1.2 : 1.0);
+		    if (sr !== 1.0) v = Math.max(1, truncF32(v * Math.fround(sr)));
+		  }
+		  if (statKind === 'atk') {
+		    v = applyStageStatF32(v, stage, 25, 0);
+		    if (isPowerCharge) v = applyStageStatF32(v, 1, 100, 0); // ちからため
+		  } else if (statKind === 'def') {
+		    v = applyStageStatF32(v, stage, 40, 8);
+		  } else if (statKind === 'agi' || statKind === 'wis') {
+		    v = applyStageStatF32(v, stage, 40, 0);
+		  }
+		  return v;
+		}
+		
+		// ピンチ倍率（HP半分以下 / HP4分の1以下）
+		function getPinchMultiplierF32(hp, maxHp, halfMult = 6, quarterMult = 8) {
+		  if (hp <= Math.trunc(maxHp * 0.25 + 0.00001)) return quarterMult;
+		  if (hp <= Math.trunc(maxHp / 2)) return halfMult;
+		  return 1;
+		}
+		
+		// 物理攻撃の回避率（0〜50%）と命中率
+		function calcPhysicalHitRatePercent(atkSpd, defSpd, evasionUpBonus = 0, ignoreEvasion = false) {
+		  if (ignoreEvasion) return 100;
+		  const mk = 1 + evasionUpBonus;
+		  const rawEv = (((defSpd - atkSpd) + 50) / 50) * mk;
+		  const ev = Math.max(0, Math.min(50, rawEv));
+		  return 100 - ev;
+		}
+		
+		// 背水の陣の倍率
+		function calcHaisuiMultiplier(hp, maxHp, maxMult) {
+		  if (maxHp <= 1) return maxMult;
+		  return Math.fround((maxMult - 1) * (1 - (hp - 1) / (maxHp - 1)) + 1);
+		}
+		
+		// ブーメランのヒット順倍率（targetIndex: 1〜）
+		function calcBoomerangMultiplier(targetIndex = 1) {
+		  return targetIndex >= 1 && targetIndex <= 4
+		    ? Math.fround(1 - targetIndex * 0.2)
+		    : 0.2;
+		}
+		
+		// 最終ダメージ1発分の確定処理（分割・乱数・メタル加算・上限・最低1）
+		function finalizeHitDamageF32({
+		  baseValue,
+		  skillPow = 1.0,
+		  totalMult = 1.0,
+		  lowVariance = 1 / 16,
+		  highVariance = 1 / 16,
+		  splitCount = 1,
+		  attackerLevel = 50,
+		  hasMetalHunter = false,
+		  isMetalSlash = false,
+		  damageCap = 999,
+		  isFixed = false
+		}) {
+		  const f = Math.fround;
+		  const b = Math.max(baseValue, 0);
+		  const e = f(f(f(skillPow) * f(totalMult)) * b);
+		
+		  let lo, hi;
+		  if (e < 0) {
+		    lo = Math.min(f(e - f(lowVariance * e)), -1);
+		    hi = Math.min(f(f(highVariance * e) + e), lo);
+		  } else {
+		    lo = Math.max(f(e - f(lowVariance * e)), 0);
+		    hi = Math.max(f(f(highVariance * e) + e), lo);
+		  }
+		
+		  lo = f(lo / splitCount);
+		  hi = f(hi / splitCount);
+		
+		  const sign = totalMult > 0 ? 1 : -1;
+		  const sample = lo === hi ? lo : (lo + Math.random() * (hi - lo));
+		  let dmg = Math.trunc(sample);
+		
+		  if (splitCount > 1 && dmg > 0) {
+		    dmg += Math.floor(Math.random() * 4) - 1; // -1〜+2
+		  }
+		  if (totalMult !== 0) {
+		    if (hasMetalHunter) {
+		      dmg = Math.trunc(f(f(attackerLevel * 0.25) * sign) + dmg);
+		    }
+		    if (isMetalSlash) {
+		      dmg = Math.trunc(dmg + sign);
+		    }
+		  }
+		
+		  dmg = Math.max(-damageCap, Math.min(damageCap, dmg));
+		  if (totalMult > 0 && !isFixed && dmg === 0) {
+		    dmg = Math.random() < 0.5 ? 0 : 1;
+		  }
+		  return dmg;
+		}
 		
 		// ============================================================================
 		// 6. 勝率シミュレーション結果・推奨行動の描画関数
@@ -13599,6 +13717,7 @@
 		    </div>
 		  `;
 		}
+
 
 
 	  
