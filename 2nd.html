@@ -81,8 +81,8 @@
     <div id="main-panel-catalog" class="space-y-4">
       <section class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          <input id="catalog-filter-keyword" type="text" placeholder="名前・特性・配合・スキルで検索" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
-          <select id="catalog-filter-family" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+          <input id="catalog-filter-keyword" type="text" oninput="renderCatalog()" placeholder="名前・特性・配合・スキルで検索" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
+          <select id="catalog-filter-family" onchange="renderCatalog()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
             <option value="">すべての系統</option>
             <option value="スライム系">スライム系</option>
             <option value="ドラゴン系">ドラゴン系</option>
@@ -93,7 +93,7 @@
             <option value="ゾンビ系">ゾンビ系</option>
             <option value="？？？系">？？？系</option>
           </select>
-          <select id="catalog-filter-rank" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+          <select id="catalog-filter-rank" onchange="renderCatalog()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
             <option value="">すべてのランク</option>
             <option value="X">Xランク</option>
             <option value="S">Sランク</option>
@@ -105,23 +105,23 @@
             <option value="F">Fランク</option>
             <option value="G">Gランク</option>
           </select>
-          <select id="catalog-filter-size" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+          <select id="catalog-filter-size" onchange="renderCatalog()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
             <option value="">S / L 全サイズ</option>
             <option value="S">Sサイズのみ</option>
             <option value="L">Lサイズのみ</option>
           </select>
-          <select id="catalog-filter-skill" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+          <select id="catalog-filter-skill" onchange="renderCatalog()" class="px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
             <option value="">すべてのスキル</option>
           </select>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
           <label class="inline-flex items-center gap-2 cursor-pointer">
-            <input id="catalog-filter-custom-only" type="checkbox" class="rounded border-slate-300" />
+            <input id="catalog-filter-custom-only" type="checkbox" onchange="renderCatalog()" class="rounded border-slate-300" />
             <span>登録・編集したモンスターのみ表示</span>
           </label>
           <div class="flex items-center gap-3">
             <span id="catalog-visible-count" class="font-semibold text-slate-800">表示: 0件</span>
-            <button type="button" id="catalog-reset-filters-btn" class="px-3 py-1 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700">
+            <button type="button" id="catalog-reset-filters-btn" onclick="resetCatalogFilters()" class="px-3 py-1 rounded-md border border-slate-300 hover:bg-slate-50 text-slate-700">
               絞り込み解除
             </button>
           </div>
@@ -157,10 +157,10 @@
     <section id="main-panel-skills" class="hidden space-y-6">
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center gap-3">
-          <input id="skill-dict-search" type="text" placeholder="スキル名・特性名・特技名・ステータス補正で検索..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
+          <input id="skill-dict-search" type="text" oninput="renderSkillDictionary()" placeholder="スキル名・特性名・特技名・ステータス補正で検索..." class="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
           <div class="flex items-center justify-between sm:justify-end gap-3 text-xs">
             <span id="skill-dict-count" class="font-semibold text-slate-800">表示: 0件</span>
-            <button type="button" id="skill-dict-clear-btn" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700">クリア</button>
+            <button type="button" id="skill-dict-clear-btn" onclick="clearSkillSearch()" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-slate-700">クリア</button>
           </div>
         </div>
 
@@ -175,7 +175,7 @@
         <div id="skill-tokugi-filter-bar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
           <div class="flex flex-wrap items-center gap-2 flex-1">
             <label for="skill-tokugi-filter" class="font-semibold text-slate-700 whitespace-nowrap">覚える特技で絞り込み:</label>
-            <select id="skill-tokugi-filter" onchange="if (typeof renderSkillDictionary === 'function') renderSkillDictionary();" class="w-full sm:w-64 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-800">
+            <select id="skill-tokugi-filter" onchange="renderSkillDictionary()" class="w-full sm:w-64 px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-slate-800">
               <option value="">すべての特技（指定なし）</option>
             </select>
           </div>
@@ -191,6 +191,8 @@
           <button type="button" onclick="exportTraitsToJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">特性JSON出力</button>
           <button type="button" onclick="openTokugiModal(null)" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-semibold hover:bg-amber-700">＋ 特技追加</button>
           <button type="button" onclick="exportTokugisToJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold hover:bg-slate-50">特技JSON出力</button>
+          <button type="button" onclick="openAccessoryModal(null)" class="px-3 py-1.5 rounded-lg bg-slate-700 text-white font-semibold hover:bg-slate-800">＋ アクセサリ追加</button>
+          <button type="button" onclick="resetCrudToDefault()" class="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-semibold hover:bg-rose-100 ml-auto">初期データに戻す</button>
         </div>
       </div>
 
@@ -218,127 +220,27 @@
           <div id="tokugi-manage-list" class="space-y-2 text-xs"></div>
         </div>
       </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <h3 class="text-sm font-bold text-slate-900">アクセサリ一覧</h3>
+          <span id="accessory-list-count" class="text-xs font-semibold text-slate-600">0件</span>
+        </div>
+        <div id="accessory-manage-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 text-xs"></div>
+      </div>
     </section>
 
     <!-- 3. 配合ステータス・スキル逆算ビルダー -->
     <section id="main-panel-builder" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-5">
       <div class="border-b border-slate-200 pb-3">
         <h2 class="text-lg font-bold text-slate-900">配合ステータス・スキル＆アクセサリ逆算ビルダー</h2>
-        <p class="text-xs text-slate-600">配合親2枠＋祖父母4枠（4系統一致ボーナス+2）、性格補正、行動回数レート、メタル系レート、さらにスキル3枠＋アクセサリの最適組み合わせを計算します。</p>
+        <p class="text-xs text-slate-600">配合親2枠＋祖父母4枠、性格補正、行動回数レート、メタル系レート、さらにスキル3枠＋アクセサリの組み合わせを確認できます。</p>
       </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs">
-        <label class="space-y-1">
-          <span class="block font-semibold text-slate-700">対象モンスター</span>
-          <select id="bld-monster" onchange="onBuilderMonsterChange()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white"></select>
-        </label>
-        <label class="space-y-1">
-          <span class="block font-semibold text-slate-700">サイズ / 行動回数</span>
-          <div class="flex gap-1.5">
-            <select id="bld-size" onchange="renderStatusBuilder()" class="w-1/3 px-2 py-2 border border-slate-300 rounded-lg bg-white">
-              <option value="S">Sサイズ</option>
-              <option value="L">Lサイズ</option>
-            </select>
-            <select id="bld-action" onchange="renderStatusBuilder()" class="w-2/3 px-2 py-2 border border-slate-300 rounded-lg bg-white">
-              <option value="1">1回行動 (×1.0)</option>
-              <option value="2">1～2回行動 (×0.9)</option>
-              <option value="3">1～3回行動 (×0.8)</option>
-              <option value="4">2回行動 (×0.8)</option>
-              <option value="5">2～3回行動 (×0.7)</option>
-            </select>
-          </div>
-        </label>
-        <label class="space-y-1">
-          <span class="block font-semibold text-slate-700">＋値</span>
-          <div class="flex items-center gap-2">
-            <input id="bld-plus" type="number" min="0" max="100" value="100" onchange="renderStatusBuilder()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white" />
-            <label class="inline-flex items-center gap-1 whitespace-nowrap cursor-pointer">
-              <input id="bld-metal" type="checkbox" onchange="renderStatusBuilder()" />
-              <span>メタル系</span>
-            </label>
-          </div>
-        </label>
-        <label class="space-y-1">
-          <span class="block font-semibold text-slate-700">性格</span>
-          <select id="bld-personality" onchange="renderStatusBuilder()" class="w-full px-2.5 py-2 border border-slate-300 rounded-lg bg-white"></select>
-        </label>
-      </div>
-
-      <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-bold text-slate-700">配合血統6枠（親×2pt、祖父母×1pt、祖父母4種バラバラで全能力+2pt）</span>
-          <div class="flex flex-wrap gap-1.5">
-            <button type="button" onclick="applyOptimalLineagePreset('hp')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700">HP特化血統</button>
-            <button type="button" onclick="applyOptimalLineagePreset('atk')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700">攻撃特化血統</button>
-            <button type="button" onclick="applyOptimalLineagePreset('def')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700">守備特化血統</button>
-            <button type="button" onclick="applyOptimalLineagePreset('agi')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700">素早さ特化血統</button>
-            <button type="button" onclick="applyOptimalLineagePreset('wis')" class="px-2 py-1 rounded bg-white border border-slate-300 hover:bg-indigo-50 text-slate-700">賢さ特化血統</button>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
-          <label class="space-y-1"><span class="block text-[11px] text-indigo-700 font-semibold">親A (×2)</span><select id="bld-slot-0" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-indigo-200 rounded bg-white"></select></label>
-          <label class="space-y-1"><span class="block text-[11px] text-slate-600">祖父母A1 (×1)</span><select id="bld-slot-1" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"></select></label>
-          <label class="space-y-1"><span class="block text-[11px] text-slate-600">祖父母A2 (×1)</span><select id="bld-slot-2" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"></select></label>
-          <label class="space-y-1"><span class="block text-[11px] text-indigo-700 font-semibold">親B (×2)</span><select id="bld-slot-3" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-indigo-200 rounded bg-white"></select></label>
-          <label class="space-y-1"><span class="block text-[11px] text-slate-600">祖父母B1 (×1)</span><select id="bld-slot-4" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"></select></label>
-          <label class="space-y-1"><span class="block text-[11px] text-slate-600">祖父母B2 (×1)</span><select id="bld-slot-5" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"></select></label>
+      <div id="bld-result-area" class="space-y-4">
+        <div class="text-xs text-slate-500 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          モンスターを追加・読込すると配合＆スキル逆算候補が表示されます。
         </div>
       </div>
-
-      <div class="bg-indigo-50/50 p-3 rounded-xl border border-indigo-200 space-y-2.5 text-xs">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="font-bold text-slate-800">スキル3枠＋アクセサリ逆算条件（必須特技・目標耐性・優先ステータス）</span>
-          <label class="inline-flex items-center gap-1.5 cursor-pointer">
-            <input id="bld-use-acc" type="checkbox" checked onchange="renderStatusBuilder()" />
-            <span>アクセサリを使用</span>
-          </label>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-          <label class="space-y-1">
-            <span class="block text-[11px] text-slate-600">優先ステータス</span>
-            <select id="bld-sort" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white">
-              <option value="total">合計ステータス重視</option>
-              <option value="hp">HP重視</option>
-              <option value="mp">MP重視</option>
-              <option value="atk">攻撃力重視</option>
-              <option value="def">守備力重視</option>
-              <option value="agi">素早さ重視</option>
-              <option value="wis">賢さ重視</option>
-            </select>
-          </label>
-          <label class="space-y-1">
-            <span class="block text-[11px] text-slate-600">必須特技 1</span>
-            <select id="bld-req-tokugi-1" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"></select>
-          </label>
-          <label class="space-y-1">
-            <span class="block text-[11px] text-slate-600">必須特技 2</span>
-            <select id="bld-req-tokugi-2" onchange="renderStatusBuilder()" class="w-full px-2 py-1.5 border border-slate-300 rounded bg-white"></select>
-          </label>
-          <label class="space-y-1">
-            <span class="block text-[11px] text-slate-600">目標耐性（1属性指定）</span>
-            <div class="flex gap-1">
-              <select id="bld-req-res-elem" onchange="renderStatusBuilder()" class="w-1/2 px-2 py-1.5 border border-slate-300 rounded bg-white">
-                <option value="">指定なし</option>
-                <option value="fire">炎・メラ</option>
-                <option value="ice">氷・ヒャド</option>
-                <option value="exp">爆発・イオ</option>
-                <option value="dark">闇・ドルマ</option>
-                <option value="light">光・デイン</option>
-                <option value="slash">斬撃</option>
-                <option value="breath">ブレス</option>
-              </select>
-              <select id="bld-req-res-val" onchange="renderStatusBuilder()" class="w-1/2 px-2 py-1.5 border border-slate-300 rounded bg-white">
-                <option value="25">軽減 (25)</option>
-                <option value="50">激減 (50)</option>
-                <option value="100" selected>無効 (100)</option>
-                <option value="125">吸収 (125)</option>
-              </select>
-            </div>
-          </label>
-        </div>
-      </div>
-
-      <div id="bld-result-area" class="space-y-4"></div>
     </section>
 
     <!-- 4. 見比べ比較パネル -->
@@ -346,7 +248,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
           <h2 class="text-lg font-bold text-slate-900">見比べ比較（A / B）</h2>
-          <p class="text-xs text-slate-600">基礎ステータス・特性・19種耐性を並べて比較します。</p>
+          <p class="text-xs text-slate-600">基礎ステータス・特性・耐性を並べて比較します。</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <select id="compare-select-a" onchange="renderCompare()" class="px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white"></select>
@@ -453,7 +355,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 pb-3">
         <div>
           <h2 class="text-lg font-bold text-slate-900">パーティ編成・耐性・勝率シミュレーション</h2>
-          <p class="text-xs text-slate-600">Sサイズ=1枠 / Lサイズ=2枠（最大4枠）で味方・敵パーティを編成し、総合ステータス・耐性バランス・推定勝率を確認できます。</p>
+          <p class="text-xs text-slate-600">Sサイズ=1枠 / Lサイズ=2枠（最大4枠）で味方・敵パーティを編成できます。</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <select id="party-add-monster" class="px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white"></select>
@@ -478,7 +380,6 @@
         </div>
       </div>
       <div id="party-simulation-result" class="p-4 rounded-xl border border-slate-200 bg-white space-y-2 text-sm"></div>
-      <div id="party-all-patterns-result"></div>
     </section>
 
     <!-- モンスター追加・編集モーダル -->
@@ -486,20 +387,14 @@
       <div class="p-5 sm:p-6 space-y-4 bg-white max-h-[88vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-200 pb-3">
           <h2 id="cm-dialog-title" class="text-lg font-bold text-slate-900">モンスター追加</h2>
-          <button type="button" id="cm-close-btn" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2">&times;</button>
+          <button type="button" id="cm-close-btn" onclick="document.getElementById('custom-monster-dialog').close()" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2">&times;</button>
         </div>
-
-        <div id="cm-mode-switch" class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs">
-          <button type="button" id="cm-mode-tab-form" onclick="switchMonsterModalMode('form')" class="px-3 py-1.5 rounded-md font-semibold bg-white text-indigo-700 shadow-xs">フォーム入力</button>
-          <button type="button" id="cm-mode-tab-json" onclick="switchMonsterModalMode('json')" class="px-3 py-1.5 rounded-md font-semibold text-slate-600 hover:text-slate-900">JSON一括追加・まとめ復元</button>
-        </div>
-
-        <form id="custom-monster-form" class="space-y-4">
+        <form id="custom-monster-form" onsubmit="saveMonsterFromModal(event)" class="space-y-4">
           <input type="hidden" id="cm-edit-id" />
           <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
             <div class="sm:col-span-2">
               <label for="cm-name" class="block text-xs font-semibold text-slate-700 mb-1">モンスター名</label>
-              <input id="cm-name" type="text" required placeholder="例: カスタムモンスター" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
+              <input id="cm-name" type="text" required placeholder="例: スライム" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
             </div>
             <div>
               <label for="cm-family" class="block text-xs font-semibold text-slate-700 mb-1">系統</label>
@@ -514,103 +409,23 @@
               </select>
             </div>
           </div>
-
-          <div>
-            <span class="block text-xs font-semibold text-slate-700 mb-1">登録サイズ</span>
-            <div class="flex flex-wrap gap-3 text-xs">
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer"><input type="radio" name="cm-size-mode" value="S" checked onchange="updateMonsterModalSizeModeUI()" /><span>Sサイズ</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 cursor-pointer"><input type="radio" name="cm-size-mode" value="L" onchange="updateMonsterModalSizeModeUI()" /><span>Lサイズ</span></label>
-              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-indigo-300 bg-indigo-50/50 cursor-pointer"><input type="radio" name="cm-size-mode" value="BOTH" onchange="updateMonsterModalSizeModeUI()" /><span>S・L両方（同時登録）</span></label>
-            </div>
+          <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+            <div><label class="block text-[11px] text-slate-500">HP</label><input id="cm-hp" type="number" value="1400" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500">MP</label><input id="cm-mp" type="number" value="400" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500">攻撃力</label><input id="cm-atk" type="number" value="550" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500">守備力</label><input id="cm-def" type="number" value="500" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500">素早さ</label><input id="cm-agi" type="number" value="500" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500">賢さ</label><input id="cm-wis" type="number" value="500" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
           </div>
-
-          <div id="cm-base-monster-bar" class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
-            <label for="cm-base-monster-select" class="block text-xs font-semibold text-slate-700">既存モンスターからベース情報を反映（S / L 単独登録用）</label>
-            <div class="flex flex-col sm:flex-row gap-2">
-              <select id="cm-base-monster-select" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"><option value="">ベースにする既存モンスターを選択...</option></select>
-              <button type="button" onclick="applyBaseMonsterToForm()" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-slate-800 text-white hover:bg-slate-900 shrink-0">情報を反映</button>
-            </div>
-          </div>
-
-          <div>
-            <span class="block text-xs font-semibold text-slate-700 mb-1">ステータス基礎上限値</span>
-            <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
-              <div><label for="cm-hp" class="block text-[11px] text-slate-500">HP</label><input id="cm-hp" type="number" value="1400" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
-              <div><label for="cm-mp" class="block text-[11px] text-slate-500">MP</label><input id="cm-mp" type="number" value="400" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
-              <div><label for="cm-atk" class="block text-[11px] text-slate-500">攻撃力</label><input id="cm-atk" type="number" value="550" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
-              <div><label for="cm-def" class="block text-[11px] text-slate-500">守備力</label><input id="cm-def" type="number" value="500" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
-              <div><label for="cm-agi" class="block text-[11px] text-slate-500">素早さ</label><input id="cm-agi" type="number" value="500" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
-              <div><label for="cm-wis" class="block text-[11px] text-slate-500">賢さ</label><input id="cm-wis" type="number" value="500" class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg" /></div>
-            </div>
-          </div>
-
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between gap-2">
-                <label id="cm-traits-label" for="cm-traits" class="block text-xs font-semibold text-slate-700">特性（カンマ・読点区切り／既存選択可）</label>
-                <div id="cm-traits-size-tabs" class="hidden inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-[11px]">
-                  <button type="button" id="cm-trait-tab-S" onclick="switchMonsterTraitEditSize('S')" class="px-2.5 py-0.5 rounded-md font-semibold bg-white text-indigo-700">Sサイズ特性</button>
-                  <button type="button" id="cm-trait-tab-L" onclick="switchMonsterTraitEditSize('L')" class="px-2.5 py-0.5 rounded-md font-semibold text-slate-700 hover:bg-slate-100">Lサイズ特性</button>
-                </div>
-              </div>
-              <div class="flex gap-1.5">
-                <select id="cm-trait-select" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"><option value="">既存特性を選択...</option></select>
-                <button type="button" onclick="addSelectedEntryToMonsterInput('cm-trait-select', 'cm-traits')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 shrink-0">追加</button>
-              </div>
-              <input id="cm-traits" type="text" oninput="handleMonsterTraitsInput()" placeholder="例: れんぞく×3, 自動HP回復" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-              <div id="cm-new-traits-box" class="hidden space-y-2 p-2.5 rounded-lg border border-emerald-200 bg-emerald-50/60 text-xs">
-                <div class="font-semibold text-emerald-900">新規特性の詳細入力（保存時に特性一覧へ追加）</div>
-                <div id="cm-new-traits-fields" class="space-y-2"></div>
-              </div>
-            </div>
-
-            <div class="space-y-1.5">
-              <label for="cm-skills" class="block text-xs font-semibold text-slate-700">スキル（カンマ・読点区切り／既存選択可）</label>
-              <div class="flex gap-1.5">
-                <select id="cm-skill-select" class="flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white text-slate-800"><option value="">既存スキルを選択...</option></select>
-                <button type="button" onclick="addSelectedEntryToMonsterInput('cm-skill-select', 'cm-skills')" class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-indigo-300 bg-indigo-50 text-indigo-800 hover:bg-indigo-100 shrink-0">追加</button>
-              </div>
-              <input id="cm-skills" type="text" oninput="syncNewTraitSkillDetailBoxes()" placeholder="例: スラフォース, 火の心" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-              <div id="cm-new-skills-box" class="hidden space-y-2 p-2.5 rounded-lg border border-indigo-200 bg-indigo-50/60 text-xs">
-                <div class="font-semibold text-indigo-900">新規スキルの詳細入力（保存時にスキル一覧へ追加）</div>
-                <div id="cm-new-skills-fields" class="space-y-2"></div>
-              </div>
-            </div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">特性</label><input id="cm-traits" type="text" placeholder="例: れんぞく×3, 秘めたるチカラ" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" /></div>
+            <div><label class="block text-xs font-semibold text-slate-700 mb-1">スキル</label><input id="cm-skills" type="text" placeholder="例: スラフォース, 火の心" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" /></div>
           </div>
-
-          <div>
-            <label for="cm-breed" class="block text-xs font-semibold text-slate-700 mb-1">配合レシピ</label>
-            <input id="cm-breed" type="text" placeholder="例: スライム × スライム" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg" />
-          </div>
-
-          <div class="space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-700">サイズ別耐性設定</span>
-              <div class="inline-flex rounded-lg border border-slate-300 bg-slate-100 p-0.5 text-xs">
-                <button type="button" id="cm-res-tab-S" onclick="loadModalResInputsForSize('S')" class="px-3 py-1 rounded-md font-semibold bg-white text-indigo-700">Sサイズ</button>
-                <button type="button" id="cm-res-tab-L" onclick="loadModalResInputsForSize('L')" class="px-3 py-1 rounded-md font-semibold text-slate-700 hover:bg-slate-100">Lサイズ</button>
-              </div>
-            </div>
-            <div id="cm-resists-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200"></div>
-          </div>
-
-          <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-200">
-            <button type="button" id="cm-cancel-btn" class="px-4 py-2 text-sm rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50">キャンセル</button>
+          <div class="flex justify-end gap-2 pt-3 border-t border-slate-200">
+            <button type="button" onclick="document.getElementById('custom-monster-dialog').close()" class="px-4 py-2 text-sm rounded-lg border border-slate-300">キャンセル</button>
             <button type="submit" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">保存する</button>
           </div>
         </form>
-
-        <div id="cm-json-panel" class="hidden space-y-3">
-          <div class="flex flex-wrap gap-2 text-xs">
-            <button type="button" onclick="insertSampleMonsterJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">サンプル挿入</button>
-            <button type="button" onclick="copySampleMonsterJson()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50">サンプルコピー</button>
-          </div>
-          <textarea id="cm-json-input" rows="10" placeholder="ここにモンスターJSONまたはまとめJSONを貼り付け" class="w-full p-3 text-xs font-mono border border-slate-300 rounded-lg"></textarea>
-          <p id="cm-json-error" class="hidden text-xs text-rose-600 font-semibold"></p>
-          <div class="flex justify-end gap-2">
-            <button type="button" onclick="importFromJsonModal()" class="px-4 py-2 text-sm font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700">JSON取込</button>
-          </div>
-        </div>
       </div>
     </dialog>
 
@@ -622,7 +437,7 @@
           <button type="button" onclick="document.getElementById('entry-crud-dialog').close()" class="text-slate-400 hover:text-slate-700 text-xl leading-none px-2">&times;</button>
         </div>
 
-        <form id="entry-crud-form" class="space-y-4 text-xs">
+        <form id="entry-crud-form" onsubmit="saveEntryFromModal(event)" class="space-y-4 text-xs">
           <input type="hidden" id="ec-kind" />
           <input type="hidden" id="ec-edit-id" />
 
@@ -641,10 +456,9 @@
               </div>
               <div>
                 <label for="ec-tokugi-element" class="block font-semibold text-slate-700 mb-1">攻撃属性</label>
-                <input id="ec-tokugi-element" type="text" list="ec-tokugi-element-list" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" />
-                <datalist id="ec-tokugi-element-list">
-                  <option value="打撃"></option><option value="斬撃"></option><option value="炎"></option><option value="氷"></option><option value="爆発"></option><option value="闇"></option><option value="光"></option><option value="無属性"></option><option value="なし"></option>
-                </datalist>
+                <select id="ec-tokugi-element" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                  <option value="slash">斬撃</option><option value="fire">炎・メラ</option><option value="ice">氷・ヒャド</option><option value="exp">爆発・イオ</option><option value="dark">闇・ドルマ</option><option value="light">光・デイン</option><option value="breath">ブレス</option><option value="none">なし</option>
+                </select>
               </div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -652,16 +466,20 @@
               <div>
                 <label for="ec-tokugi-scaling" class="block font-semibold text-slate-700 mb-1">ダメージ影響</label>
                 <select id="ec-tokugi-scaling" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
-                  <option value="攻撃力">攻撃力</option><option value="賢さ">賢さ</option><option value="守備力">守備力</option><option value="素早さ">素早さ</option><option value="最大HP">最大HP</option><option value="なし">なし（固定・割合・補助）</option>
+                  <option value="攻撃力">攻撃力</option><option value="賢さ">賢さ</option><option value="守備力">守備力</option><option value="素早さ">素早さ</option><option value="最大HP">最大HP</option><option value="なし">なし</option>
                 </select>
               </div>
-              <div><label for="ec-tokugi-target" class="block font-semibold text-slate-700 mb-1">対象</label><input id="ec-tokugi-target" type="text" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-target" class="block font-semibold text-slate-700 mb-1">対象</label><input id="ec-tokugi-target" type="text" value="敵単体" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" /></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div><label for="ec-tokugi-mult" class="block font-semibold text-slate-700 mb-1">物理倍率（例: 1.55）</label><input id="ec-tokugi-mult" type="number" step="0.05" value="1.3" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-base" class="block font-semibold text-slate-700 mb-1">呪文/ブレス基礎値</label><input id="ec-tokugi-base" type="number" value="0" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white" /></div>
             </div>
           </div>
 
           <div id="ec-skill-lineup-wrap" class="hidden space-y-3 bg-indigo-50/40 p-3.5 rounded-xl border border-indigo-200">
             <div class="flex items-center justify-between">
-              <span class="block font-semibold text-slate-800">スキル項目（既存特技選択・新規特技作成＋SP指定）</span>
+              <span class="block font-semibold text-slate-800">スキル項目（既存特技選択＋SP指定）</span>
               <span id="ec-sf-items-count" class="text-[11px] font-semibold text-indigo-700">0項目</span>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end bg-white p-2.5 rounded-lg border border-slate-200">
@@ -680,7 +498,7 @@
             <div id="ec-sf-items-preview" class="flex flex-wrap gap-1.5"></div>
             <div>
               <label for="ec-skill-lineup" class="block font-semibold text-slate-700 mb-1">スキル項目一覧（1行につき「項目名_必要SP」）</label>
-              <textarea id="ec-skill-lineup" rows="6" class="w-full p-2.5 text-xs font-mono border border-slate-300 rounded-lg bg-white"></textarea>
+              <textarea id="ec-skill-lineup" rows="5" oninput="refreshEcSkillLineupPreview()" class="w-full p-2.5 text-xs font-mono border border-slate-300 rounded-lg bg-white"></textarea>
             </div>
           </div>
 
@@ -695,7 +513,7 @@
             </div>
           </div>
 
-          <div id="ec-desc-wrap" class="hidden">
+          <div id="ec-desc-wrap">
             <label id="ec-description-label" for="ec-description" class="block font-semibold text-slate-700 mb-1">効果・説明</label>
             <textarea id="ec-description" rows="3" class="w-full p-2.5 text-xs border border-slate-300 rounded-lg"></textarea>
           </div>
@@ -712,395 +530,60 @@
   </div>
 
   <script>
-    const RAW_SKILL_ENTRIES = [];
-    const COMPACT_MONSTERS = [];
-    const INITIAL_TRAITS = [];
-    const INITIAL_TOKUGIS = [];
-
-    function parseSkillLineup(raw) {
-      return String(raw || '').split('\n').map(s => s.trim()).filter(Boolean).map(line => {
-        const idx = line.lastIndexOf('_');
-        return idx === -1 ? { name: line, sp: 0 } : { name: line.slice(0, idx), sp: Number(line.slice(idx + 1)) || 0 };
-      });
-    }
-
-    let SKILL_TREES = RAW_SKILL_ENTRIES.map(entry => {
-      const items = parseSkillLineup(entry.l);
-      const stats = { hp: 0, mp: 0, atk: 0, def: 0, agi: 0, wis: 0 };
-      const tokugis = [];
-      const res = { fire: 0, ice: 0, exp: 0, dark: 0, light: 0, slash: 0, breath: 0 };
-      return { name: entry.n, items, stats, tokugis, res };
-    });
-
-    const PERSONALITIES = [
-      { id: 'ganbariya', name: 'がんばりや (HP+200 / MP-100 / 速-100)', mod: { hp: 200, mp: -100, atk: 0, def: 0, agi: -100, wis: 0 } },
-      { id: 'jonetsuka', name: 'じょうねつか (MP+200 / 攻-100 / 守-100)', mod: { hp: 0, mp: 200, atk: -100, def: -100, agi: 0, wis: 0 } },
-      { id: 'yukan', name: 'ゆうかん (HP-100 / 攻+200 / 賢-100)', mod: { hp: -100, mp: 0, atk: 200, def: 0, agi: 0, wis: -100 } },
-      { id: 'makezugirai', name: 'まけずぎらい (攻-100 / 守+200 / 賢-100)', mod: { hp: 0, mp: 0, atk: -100, def: 200, agi: 0, wis: -100 } },
-      { id: 'chototsumoshin', name: 'ちょとつもうしん (MP-100 / 守-100 / 速+200)', mod: { hp: 0, mp: -100, atk: 0, def: -100, agi: 200, wis: 0 } },
-      { id: 'reisei', name: 'れいせい (HP-100 / 速-100 / 賢+200)', mod: { hp: -100, mp: 0, atk: 0, def: 0, agi: -100, wis: 200 } },
-      { id: 'majime', name: 'まじめ (補正なし)', mod: { hp: 0, mp: 0, atk: 0, def: 0, agi: 0, wis: 0 } }
-    ];
+    const STORAGE_KEY = 'dqm_tool_crud_state_v1';
+    const RESIST_LABELS = { fire: '炎・メラ', ice: '氷・ヒャド', exp: '爆発・イオ', dark: '闇・ドルマ', light: '光・デイン', slash: '斬撃', breath: 'ブレス' };
 
     const MOVE_DATABASE = {
       'ギガブレイク': { type: 'phys', elem: 'light', mult: 1.85, desc: '敵全体に光属性の斬撃大ダメージ' },
       'ギガクロスブレイク': { type: 'phys', elem: 'light', mult: 2.15, desc: '敵全体に光属性の特大斬撃ダメージ' },
       'ダークブレイク': { type: 'phys', elem: 'dark', mult: 2.15, desc: '敵全体に闇属性の特大斬撃ダメージ' },
-      '灼熱斬': { type: 'phys', elem: 'fire', mult: 1.55, desc: '敵単体に炎属性の斬撃ダメージ' },
-      'フリーズブレード': { type: 'phys', elem: 'ice', mult: 1.55, desc: '敵単体に氷属性の斬撃ダメージ' },
-      '閃光斬': { type: 'phys', elem: 'light', mult: 1.55, desc: '敵単体に光属性の斬撃ダメージ' },
-      '暗黒斬': { type: 'phys', elem: 'dark', mult: 1.55, desc: '敵単体に闇属性の斬撃ダメージ' },
       'メラガイアー': { type: 'spell', elem: 'fire', base: 420, scale: 0.55, desc: '敵単体に炎属性の極大呪文' },
       'マヒャデドス': { type: 'spell', elem: 'ice', base: 360, scale: 0.48, desc: '敵全体に氷属性の極大呪文' },
-      'イオグランデ': { type: 'spell', elem: 'exp', base: 360, scale: 0.48, desc: '敵全体に爆発属性の極大呪文' },
-      'ドルマドン': { type: 'spell', elem: 'dark', base: 420, scale: 0.55, desc: '敵単体に闇属性の極大呪文' },
-      'ジゴデイン': { type: 'spell', elem: 'light', base: 420, scale: 0.55, desc: '敵単体に電撃・光属性の極大呪文' },
-      '煉獄火炎': { type: 'breath', elem: 'fire', base: 340, scale: 0.35, desc: '敵全体に炎ブレス特大ダメージ' },
-      '絶対零度': { type: 'breath', elem: 'ice', base: 340, scale: 0.35, desc: '敵全体に氷ブレス特大ダメージ' }
+      '煉獄火炎': { type: 'breath', elem: 'fire', base: 340, scale: 0.35, desc: '敵全体に炎ブレス特大ダメージ' }
     };
 
-    const RESISTANCE_19_LABELS = [
-      'メラ', 'ヒャド', 'ギラ', 'バギ', 'イオ',
-      'デイン', 'ドルマ', 'ザバ', 'ジバリア', 'マホトーン',
-      'マヌーサ', 'どく', 'ねむり', 'マヒ', 'こんらん',
-      '休み', 'ザキ', 'ダウン', 'MP吸収'
+    const DEFAULT_TRAITS = [
+      { id: 't_1', name: 'れんぞく×3', desc: '通常攻撃が3回連続ヒットする。' },
+      { id: 't_2', name: '秘めたるチカラ', desc: 'ラウンド経過で能力が上昇する。' },
+      { id: 't_3', name: 'メタルボディ', desc: '受けるダメージが約1/3になる。' },
+      { id: 't_4', name: 'ファイティングスピリット', desc: '与ダメージが1.25倍になる。' }
     ];
-    const RESIST_KEYS = ['fire', 'ice', 'exp', 'dark', 'light', 'slash', 'breath'];
-    const RESIST_LABELS = { fire: '炎・メラ', ice: '氷・ヒャド', exp: '爆発・イオ', dark: '闇・ドルマ', light: '光・デイン', slash: '斬撃', breath: 'ブレス' };
-    const ALLOWED_RES_VALUES = [-75, -25, 0, 25, 50, 75, 100, 125];
 
-    let ACCESSORIES = [];
+    const DEFAULT_TOKUGIS = [
+      { id: 'tk_1', name: 'ギガブレイク', kind: '攻撃', element: 'light', mp: 18, scaling: '攻撃力', target: '敵全体', mult: 1.85, base: 0, desc: '敵全体に光属性の斬撃大ダメージ' },
+      { id: 'tk_2', name: 'メラガイアー', kind: '呪文', element: 'fire', mp: 24, scaling: '賢さ', target: '敵単体', mult: 1.0, base: 420, desc: '敵単体に炎属性の極大呪文' },
+      { id: 'tk_3', name: '煉獄火炎', kind: 'ブレス', element: 'fire', mp: 20, scaling: 'なし', target: '敵全体', mult: 1.0, base: 340, desc: '敵全体に炎ブレス特大ダメージ' }
+    ];
+
+    const DEFAULT_SKILLS = [
+      { id: 'sk_1', name: 'スラフォース', items: [{ name: 'ギガブレイク', sp: 30 }, { name: '攻撃力アップ3', sp: 50 }], desc: '斬撃・光属性の特技を習得するスキル。' },
+      { id: 'sk_2', name: '火の心', items: [{ name: 'メラガイアー', sp: 40 }, { name: '煉獄火炎', sp: 70 }], desc: '炎・ブレス系の特技を習得するスキル。' }
+    ];
+
+    const DEFAULT_ACCESSORIES = [
+      { id: 'acc_1', name: 'ちからの指輪', stats: { hp: 0, mp: 0, atk: 60, def: 0, agi: 0, wis: 0 }, desc: '攻撃力が上昇する。' },
+      { id: 'acc_2', name: '命のゆびわ', stats: { hp: 200, mp: 0, atk: 0, def: 20, agi: 0, wis: 0 }, desc: '最大HPと守備力が上昇する。' }
+    ];
+
+    const DEFAULT_MONSTERS = [
+      { id: 'm_slime_s', name: 'スライム', size: 'S', family: 'スライム系', rank: 'G', stats: { hp: 620, mp: 180, atk: 260, def: 240, agi: 250, wis: 220 }, traits: ['れんぞく×3'], skills: ['スラフォース'], resistsBySize: { S: { fire: 0, ice: 0, slash: 0, breath: 0 }, L: { fire: 0, ice: 0, slash: 0, breath: 0 } } },
+      { id: 'm_dragon_l', name: 'りゅうおう', size: 'L', family: '？？？系', rank: 'X', stats: { hp: 1850, mp: 680, atk: 640, def: 580, agi: 520, wis: 760 }, traits: ['秘めたるチカラ'], skills: ['火の心'], resistsBySize: { S: { fire: 50, ice: 25, slash: 0, breath: 25 }, L: { fire: 75, ice: 50, slash: 25, breath: 50 } } }
+    ];
+
     let CATALOG_MONSTERS = [];
     let TRAITS_LIST = [];
     let TOKUGI_LIST = [];
+    let SKILL_TREES = [];
+    let ACCESSORIES = [];
+    let currentSkillsSubTab = 'all';
     let partyState = { ally: [], enemy: [] };
 
-    // ============================================================================
-    // 統合計算エンジン（さっきのサイト基準：float32 / 段階補正 / 耐性 / 回復 / 状態異常）
-    // ============================================================================
-    function truncF32(v) {
-      const f = Math.fround;
-      return Math.trunc(f(f(v) + f(v < 0 ? -0.0001 : 0.0001)));
+    function uid(prefix) {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
     }
 
-    function applyStageStatF32(baseVal, stage, pct, flatAdd = 0) {
-      const v = Number(baseVal) || 0;
-      const s = Math.max(-2, Math.min(2, Number(stage) || 0));
-      if (!s) return v;
-      const f = Math.fround;
-      const rate = f(1 + f(s * f(pct * f(0.01))));
-      const r = Math.max(1, truncF32(v * rate));
-      return s > 0 ? r + s * flatAdd : r;
-    }
-
-    function calcBattleStatF32(baseVal, { roundNum = 1, hasSecret = false, stage = 0, statKind = 'atk', isPowerCharge = false } = {}) {
-      let v = Number(baseVal) || 0;
-      if (hasSecret) {
-        const sr = roundNum >= 6 ? 1.5 : (roundNum >= 3 ? 1.2 : 1.0);
-        if (sr !== 1.0) v = Math.max(1, truncF32(v * Math.fround(sr)));
-      }
-      if (statKind === 'atk') {
-        v = applyStageStatF32(v, stage, 25, 0);
-        if (isPowerCharge) v = applyStageStatF32(v, 1, 100, 0);
-      } else if (statKind === 'def') {
-        v = applyStageStatF32(v, stage, 40, 8);
-      } else if (statKind === 'agi' || statKind === 'wis') {
-        v = applyStageStatF32(v, stage, 40, 0);
-      }
-      return v;
-    }
-
-    function finalizeHitDamageF32({
-      baseValue,
-      skillPow = 1.0,
-      totalMult = 1.0,
-      lowVariance = 1 / 16,
-      highVariance = 1 / 16,
-      splitCount = 1,
-      attackerLevel = 50,
-      hasMetalHunter = false,
-      isMetalSlash = false,
-      damageCap = 999,
-      isFixed = false
-    }) {
-      const f = Math.fround;
-      const b = Math.max(baseValue, 0);
-      const e = f(f(f(skillPow) * f(totalMult)) * b);
-
-      let lo, hi;
-      if (e < 0) {
-        lo = Math.min(f(e - f(lowVariance * e)), -1);
-        hi = Math.min(f(f(highVariance * e) + e), lo);
-      } else {
-        lo = Math.max(f(e - f(lowVariance * e)), 0);
-        hi = Math.max(f(f(highVariance * e) + e), lo);
-      }
-
-      lo = f(lo / splitCount);
-      hi = f(hi / splitCount);
-
-      const sign = totalMult > 0 ? 1 : -1;
-      const sample = lo === hi ? lo : (lo + Math.random() * (hi - lo));
-      let dmg = Math.trunc(sample);
-
-      if (splitCount > 1 && dmg > 0) {
-        dmg += Math.floor(Math.random() * 4) - 1;
-      }
-      if (totalMult !== 0) {
-        if (hasMetalHunter) dmg = Math.trunc(f(f(attackerLevel * 0.25) * sign) + dmg);
-        if (isMetalSlash) dmg = Math.trunc(dmg + sign);
-      }
-
-      dmg = Math.max(-damageCap, Math.min(damageCap, dmg));
-      if (totalMult > 0 && !isFixed && dmg === 0) {
-        dmg = Math.random() < 0.5 ? 0 : 1;
-      }
-      return dmg;
-    }
-
-    const DQMCalcEngine = (() => {
-      const STAGE_ATK_MULT = { '-2': 0.5, '-1': 0.75, '0': 1.0, '1': 1.25, '2': 1.5 };
-      const STAGE_OTHER_MULT = { '-2': 0.2, '-1': 0.6, '0': 1.0, '1': 1.4, '2': 1.8 };
-      const STATUS_AILMENT_6 = new Set([
-        'confusion', 'sleep', 'paralyze', 'paralysis', 'stun', 'rest', 'poison', 'death', 'instant_death',
-        '混乱', '眠り', 'マヒ', '休み', '毒', '即死'
-      ]);
-
-      function applyStatStage(baseValue, stage = 0, statKey = 'atk') {
-        const s = Math.max(-2, Math.min(2, Number(stage) || 0));
-        const v = Number(baseValue) || 0;
-        if (s === 0) return v;
-        if (statKey === 'atk') return v * (STAGE_ATK_MULT[String(s)] ?? 1);
-        if (statKey === 'def') {
-          const raw = v * (STAGE_OTHER_MULT[String(s)] ?? 1);
-          return s === 1 ? raw + 8 : (s === 2 ? raw + 16 : raw);
-        }
-        return v * (STAGE_OTHER_MULT[String(s)] ?? 1);
-      }
-
-      function clampResistance(value) {
-        const n = Number(value);
-        if (!Number.isFinite(n)) return 0;
-        if (n === 255) return 100;
-        return Math.max(-100, Math.min(200, n));
-      }
-
-      function calcEffectiveResistance(baseRes, opts = {}) {
-        let r = clampResistance(baseRes);
-        if (opts.guardDelta) r = clampResistance(r + Number(opts.guardDelta));
-        if (opts.breakDelta) r = clampResistance(r - Math.abs(Number(opts.breakDelta)));
-        if (opts.allGuardBreak) r = clampResistance(r - 10);
-        if (opts.superKillerHit) r = clampResistance(r - 10);
-        if (opts.extraDelta) r = clampResistance(r + Number(opts.extraDelta));
-        return r;
-      }
-
-      function getResistanceMultiplier(resValue) {
-        return (100 - clampResistance(resValue)) / 100;
-      }
-
-      function resolveMultiElementResistance(resList, opts = {}) {
-        const arr = Array.isArray(resList) && resList.length > 0 ? resList : [resList ?? 0];
-        const effectiveValues = arr.map(v => calcEffectiveResistance(v, opts));
-        const lowestRes = Math.min(...effectiveValues);
-        return { effectiveRes: lowestRes, effectiveValues, multiplier: getResistanceMultiplier(lowestRes) };
-      }
-
-      function getStatusResistanceWithSize(baseRes, size = 'S', ailment = '', { displayCap100 = false } = {}) {
-        let r = clampResistance(baseRes);
-        if (String(size).toUpperCase() === 'L' && STATUS_AILMENT_6.has(String(ailment).trim())) {
-          r += 50;
-          r = displayCap100 ? Math.min(100, r) : clampResistance(r);
-        }
-        return r;
-      }
-
-      function calcPoisonDamage(maxHp, kind = 'poison') {
-        const hp = Math.max(0, Number(maxHp) || 0);
-        const rate = (kind === 'venom' || kind === 'deadly_poison' || kind === '猛毒') ? 0.125 : 0.0625;
-        return Math.floor(hp * rate);
-      }
-
-      return {
-        applyStatStage,
-        clampResistance,
-        calcEffectiveResistance,
-        getResistanceMultiplier,
-        resolveMultiElementResistance,
-        getStatusResistanceWithSize,
-        calcPoisonDamage
-      };
-    })();
-
-    function applyStageToStat(baseVal, stage, statKind = 'atk') {
-      return DQMCalcEngine.applyStatStage(baseVal, stage, statKind);
-    }
-
-    function getEffectiveResistValue(defender, elemKey, opts = {}) {
-      const defSize = defender?.size === 'L' ? 'L' : 'S';
-      const resMap = defender?.resistsBySize?.[defSize] || defender?.resists || {};
-      const base = resMap[elemKey] ?? 0;
-      const ailmentStatuses = new Set(['confusion', 'sleep', 'paralyze', 'rest', 'poison', 'instant_death']);
-      const sizeBonus = (defSize === 'L' && ailmentStatuses.has(elemKey)) ? 50 : 0;
-      const guardDelta = opts.guardLevel === 'big' ? 25 : (opts.guardLevel === 'small' ? 10 : 0);
-      const breakDelta = (opts.breakLevel === 'big' ? 25 : ((opts.breakLevel === 'small' || opts.breakLevel === 'all') ? 10 : 0)) + (Number(opts.brkDrop) || 0);
-      return DQMCalcEngine.calcEffectiveResistance(base, {
-        guardDelta,
-        breakDelta,
-        allGuardBreak: Boolean(opts.hasAllGuardBreak),
-        superKillerHit: Boolean(opts.hasSuperKillerForTarget),
-        extraDelta: sizeBonus
-      });
-    }
-
-    function calcDamageByCalculatorRule(attacker, defender, action, opts = {}) {
-      const moveDb = MOVE_DATABASE || {};
-      const moveName = String(action?.name || opts.moveName || 'こうげき').trim();
-      const dbMove = moveDb[moveName] || {};
-      const moveType = action?.type || dbMove.type || 'phys';
-      const elem = action?.elem || dbMove.elem || 'slash';
-      const roundNum = Math.max(1, Number(opts.roundNum ?? 1));
-
-      const traits = Array.isArray(attacker?.traits) ? attacker.traits : [];
-      const defTraits = Array.isArray(defender?.traits) ? defender.traits : [];
-      const hasSecret = traits.includes('秘めたるチカラ');
-      const isCrit = Boolean(opts.forceCritical);
-
-      const effAtk = calcBattleStatF32(attacker?.stats?.atk ?? 0, {
-        roundNum,
-        hasSecret,
-        stage: isCrit ? 0 : (opts.atkStage ?? 0),
-        statKind: 'atk'
-      });
-      const effDef = isCrit ? 0 : calcBattleStatF32(defender?.stats?.def ?? 0, {
-        roundNum,
-        hasSecret: defTraits.includes('秘めたるチカラ'),
-        stage: opts.defStage ?? 0,
-        statKind: 'def'
-      });
-      const effWis = calcBattleStatF32(attacker?.stats?.wis ?? 0, {
-        roundNum,
-        hasSecret,
-        stage: opts.wisStage ?? 0,
-        statKind: 'wis'
-      });
-
-      let baseValue = 0;
-      let skillPow = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : (dbMove.mult || 1.0);
-      if (moveType === 'phys') {
-        baseValue = isCrit ? Math.max(1, effAtk * 0.5) : Math.max(0, effAtk * 0.5 - effDef * 0.25);
-      } else if (moveType === 'spell') {
-        baseValue = (Number(dbMove.base) || 0) + effWis * (Number(dbMove.scale) || 0);
-        skillPow = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : 1.0;
-      } else {
-        const lv = Number(attacker?.level ?? opts.atkLevel ?? 50) || 50;
-        baseValue = (Number(dbMove.base) || 0) + lv * 1.5;
-        skillPow = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : 1.0;
-      }
-
-      const brk = opts.breakLevel || 'none';
-      const brkDrop = brk === 'big' ? 25 : (brk === 'small' || brk === 'all') ? 10 : 0;
-      const effectiveResist = getEffectiveResistValue(defender, elem, { brkDrop });
-      const resFactor = Math.max(-0.25, DQMCalcEngine.getResistanceMultiplier(effectiveResist));
-
-      const guardMult = defender?.isGuarding ? 0.5 : (opts.guardMode === 'big' ? 0.1 : opts.guardMode === 'guard' ? 0.5 : 1.0);
-      const fubaha = Number(opts.fubaha ?? 0);
-      const fubahaMult = moveType === 'breath' ? (fubaha === 2 ? 0.25 : fubaha === 1 ? 0.5 : 1.0) : 1.0;
-      const rocketMult = Number(opts.rocketMult ?? 1.0);
-
-      let totalMult = rocketMult * guardMult * fubahaMult * resFactor;
-      if (isCrit) totalMult *= 1.5;
-      if (opts.isKotsu || traits.some(t => String(t).includes('のコツ'))) totalMult *= 1.15;
-      if (opts.isSize) totalMult *= 1.2;
-      if (opts.isFighting || traits.includes('ファイティングスピリット')) totalMult *= 1.25;
-      if (opts.isProtect || defTraits.includes('まもりのきり')) totalMult *= 0.75;
-      if (opts.isMetal || defTraits.includes('メタルボディ')) totalMult *= (1 / 3);
-
-      const jitter = moveType === 'spell' ? 0.05 : (1 / 16);
-      const damage = Math.max(0, finalizeHitDamageF32({
-        baseValue,
-        skillPow,
-        totalMult,
-        lowVariance: jitter,
-        highVariance: jitter,
-        attackerLevel: Number(attacker?.level ?? opts.atkLevel ?? 50) || 50,
-        damageCap: 99999
-      }));
-
-      return {
-        damage,
-        totalDamage: damage,
-        hits: 1,
-        isCritical: isCrit,
-        missed: false,
-        effectiveResist,
-        resistMultiplier: resFactor,
-        bladeReflectDamage: 0
-      };
-    }
-
-    function renderDamageCalculator() {
-      const resBox = document.getElementById('dmg-calc-result');
-      if (!resBox) return;
-
-      const monsters = CATALOG_MONSTERS;
-      if (monsters.length === 0) {
-        resBox.innerHTML = '<div class="text-xs text-slate-500 text-center py-4">攻撃側・防御側として使うモンスターを登録してください。</div>';
-        return;
-      }
-
-      const atkM = monsters.find(x => x.id === document.getElementById('dmg-atk-monster')?.value) || monsters[0];
-      const defM = monsters.find(x => x.id === document.getElementById('dmg-def-monster')?.value) || monsters[0];
-      const moveName = document.getElementById('dmg-skill-select')?.value || 'ギガブレイク';
-      const move = MOVE_DATABASE[moveName] || { type: 'phys', elem: 'light', mult: 1.0, desc: '' };
-
-      const infoEl = document.getElementById('dmg-move-info');
-      if (infoEl) infoEl.textContent = `${move.desc || ''}（属性: ${RESIST_LABELS[move.elem] || move.elem}）`;
-
-      const opts = {
-        moveName,
-        atkLevel: Number(document.getElementById('dmg-atk-level')?.value) || 50,
-        atkStage: Number(document.getElementById('dmg-atk-stage')?.value) || 0,
-        wisStage: Number(document.getElementById('dmg-wis-stage')?.value) || 0,
-        defStage: Number(document.getElementById('dmg-def-stage')?.value) || 0,
-        guardMode: document.getElementById('dmg-guard')?.value || 'none',
-        fubaha: Number(document.getElementById('dmg-fubaha')?.value) || 0,
-        breakLevel: document.getElementById('dmg-break')?.value || 'none',
-        multOverride: Number(document.getElementById('dmg-mult-override')?.value) || 0,
-        rocketMult: Number(document.getElementById('dmg-rocket')?.value) || 1.0,
-        forceCritical: Boolean(document.getElementById('dmg-mod-crit')?.checked),
-        isKotsu: Boolean(document.getElementById('dmg-mod-kotsu')?.checked),
-        isSize: Boolean(document.getElementById('dmg-mod-size')?.checked),
-        isFighting: Boolean(document.getElementById('dmg-mod-fighting')?.checked),
-        isProtect: Boolean(document.getElementById('dmg-mod-protect')?.checked),
-        isMetal: Boolean(document.getElementById('dmg-mod-metal')?.checked)
-      };
-
-      const samples = [];
-      for (let i = 0; i < 400; i++) {
-        samples.push(calcDamageByCalculatorRule(atkM, defM, move, opts).damage);
-      }
-      const minDmg = Math.min(...samples);
-      const maxDmg = Math.max(...samples);
-      const avgDmg = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
-      const defHp = defM.stats?.hp || 1;
-      const hitsToKo = avgDmg > 0 ? Math.ceil(defHp / avgDmg) : '∞';
-      const lastInfo = calcDamageByCalculatorRule(atkM, defM, move, opts);
-
-      resBox.innerHTML = `
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div>
-            <div class="text-xs text-slate-600">${atkM.name} → ${defM.name}（最大HP ${defHp}）</div>
-            <div class="text-2xl font-bold text-indigo-700 font-mono mt-1">
-              ${minDmg} ～ ${maxDmg} <span class="text-sm font-normal text-slate-700">ダメージ（平均 ${avgDmg}）</span>
-            </div>
-          </div>
-          <div class="text-xs bg-white p-3 rounded-lg border border-indigo-100 space-y-1 font-mono">
-            <div>実質耐性: ${lastInfo.effectiveResist}（倍率 ×${lastInfo.resistMultiplier.toFixed(2)}）</div>
-            <div>確定数目安: <strong class="text-indigo-700">${hitsToKo} 発</strong></div>
-          </div>
-        </div>
-      `;
+    function escapeHtml(v) {
+      return String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
     }
 
     function showToast(msg) {
@@ -1110,6 +593,71 @@
       box.classList.remove('hidden');
       clearTimeout(box._timer);
       box._timer = setTimeout(() => box.classList.add('hidden'), 2600);
+    }
+
+    function saveCrudState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          monsters: CATALOG_MONSTERS,
+          traits: TRAITS_LIST,
+          tokugis: TOKUGI_LIST,
+          skills: SKILL_TREES,
+          accessories: ACCESSORIES
+        }));
+      } catch (e) {
+        console.warn('localStorage save failed:', e);
+      }
+      syncMoveDatabaseFromTokugis();
+      updateHeaderSummary();
+    }
+
+    function loadCrudState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) throw new Error('no state');
+        const data = JSON.parse(raw);
+        CATALOG_MONSTERS = Array.isArray(data.monsters) && data.monsters.length ? data.monsters : structuredClone(DEFAULT_MONSTERS);
+        TRAITS_LIST = Array.isArray(data.traits) ? data.traits : structuredClone(DEFAULT_TRAITS);
+        TOKUGI_LIST = Array.isArray(data.tokugis) ? data.tokugis : structuredClone(DEFAULT_TOKUGIS);
+        SKILL_TREES = Array.isArray(data.skills) ? data.skills : structuredClone(DEFAULT_SKILLS);
+        ACCESSORIES = Array.isArray(data.accessories) ? data.accessories : structuredClone(DEFAULT_ACCESSORIES);
+      } catch {
+        resetCrudToDefault(true);
+        return;
+      }
+      syncMoveDatabaseFromTokugis();
+      updateHeaderSummary();
+    }
+
+    function resetCrudToDefault(silent = false) {
+      CATALOG_MONSTERS = structuredClone(DEFAULT_MONSTERS);
+      TRAITS_LIST = structuredClone(DEFAULT_TRAITS);
+      TOKUGI_LIST = structuredClone(DEFAULT_TOKUGIS);
+      SKILL_TREES = structuredClone(DEFAULT_SKILLS);
+      ACCESSORIES = structuredClone(DEFAULT_ACCESSORIES);
+      saveCrudState();
+      renderAll();
+      if (!silent) showToast('初期データに戻しました。');
+    }
+
+    function syncMoveDatabaseFromTokugis() {
+      TOKUGI_LIST.forEach(tk => {
+        const type = tk.kind === '呪文' ? 'spell' : (tk.kind === 'ブレス' ? 'breath' : 'phys');
+        MOVE_DATABASE[tk.name] = {
+          type,
+          elem: tk.element || 'slash',
+          mult: Number(tk.mult) || 1.0,
+          base: Number(tk.base) || 0,
+          scale: type === 'spell' ? 0.5 : (type === 'breath' ? 0.35 : 0),
+          desc: tk.desc || `${tk.kind} / 消費MP ${tk.mp ?? 0}`
+        };
+      });
+    }
+
+    function updateHeaderSummary() {
+      const el = document.getElementById('header-data-summary');
+      if (!el) return;
+      el.textContent = `モンスター ${CATALOG_MONSTERS.length}件 / スキル ${SKILL_TREES.length}件 / 特性 ${TRAITS_LIST.length}件 / 特技 ${TOKUGI_LIST.length}件 / アクセサリ ${ACCESSORIES.length}件`;
     }
 
     function switchMainTab(tabId) {
@@ -1124,7 +672,636 @@
         }
       });
       if (tabId === 'damage') renderDamageCalculator();
+      if (tabId === 'skills') renderSkillDictionary();
+      if (tabId === 'compare') renderCompare();
+      if (tabId === 'party') renderParty();
     }
+
+    function switchSkillsSubTab(subTab) {
+      currentSkillsSubTab = subTab;
+      ['all', 'skill', 'trait', 'tokugi'].forEach(k => {
+        const btn = document.getElementById(`subtab-btn-${k}`);
+        if (!btn) return;
+        btn.className = k === subTab
+          ? 'px-3 py-1.5 rounded-lg font-semibold bg-slate-800 text-white transition'
+          : 'px-3 py-1.5 rounded-lg font-semibold border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition';
+      });
+      document.getElementById('skills-subpanel-skill')?.classList.toggle('hidden', !(subTab === 'all' || subTab === 'skill'));
+      document.getElementById('skills-subpanel-trait')?.classList.toggle('hidden', !(subTab === 'all' || subTab === 'trait'));
+      document.getElementById('skills-subpanel-tokugi')?.classList.toggle('hidden', !(subTab === 'all' || subTab === 'tokugi'));
+      document.getElementById('skills-subpanel-trait-tokugi')?.classList.toggle('hidden', subTab === 'skill');
+      renderSkillDictionary();
+    }
+
+    function clearSkillSearch() {
+      const el = document.getElementById('skill-dict-search');
+      if (el) el.value = '';
+      renderSkillDictionary();
+    }
+
+    function clearSkillTokugiFilter() {
+      const el = document.getElementById('skill-tokugi-filter');
+      if (el) el.value = '';
+      renderSkillDictionary();
+    }
+
+    function populateTokugiFilterSelects() {
+      const filterEl = document.getElementById('skill-tokugi-filter');
+      if (filterEl) {
+        const cur = filterEl.value;
+        filterEl.innerHTML = '<option value="">すべての特技（指定なし）</option>' +
+          TOKUGI_LIST.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)}</option>`).join('');
+        filterEl.value = cur;
+      }
+      const modalSel = document.getElementById('ec-sf-tokugi-select');
+      if (modalSel) {
+        modalSel.innerHTML = '<option value="">既存特技を選択...</option>' +
+          TOKUGI_LIST.map(t => `<option value="${escapeHtml(t.name)}">${escapeHtml(t.name)} (${escapeHtml(t.kind)})</option>`).join('');
+      }
+    }
+
+    function renderSkillDictionary() {
+      populateTokugiFilterSelects();
+      const kw = (document.getElementById('skill-dict-search')?.value || '').trim().toLowerCase();
+      const tokugiFilter = document.getElementById('skill-tokugi-filter')?.value || '';
+
+      const filteredSkills = SKILL_TREES.filter(sk => {
+        const items = Array.isArray(sk.items) ? sk.items : [];
+        const matchTokugi = !tokugiFilter || items.some(it => it.name === tokugiFilter);
+        const hay = `${sk.name} ${sk.desc || ''} ${items.map(i => i.name).join(' ')}`.toLowerCase();
+        return matchTokugi && (!kw || hay.includes(kw));
+      });
+
+      const filteredTraits = TRAITS_LIST.filter(tr => !kw || `${tr.name} ${tr.desc || ''}`.toLowerCase().includes(kw));
+      const filteredTokugis = TOKUGI_LIST.filter(tk => {
+        const matchFilter = !tokugiFilter || tk.name === tokugiFilter;
+        const hay = `${tk.name} ${tk.kind} ${tk.element} ${tk.desc || ''}`.toLowerCase();
+        return matchFilter && (!kw || hay.includes(kw));
+      });
+
+      const totalVisible =
+        (currentSkillsSubTab === 'all' ? filteredSkills.length + filteredTraits.length + filteredTokugis.length :
+         currentSkillsSubTab === 'skill' ? filteredSkills.length :
+         currentSkillsSubTab === 'trait' ? filteredTraits.length : filteredTokugis.length);
+
+      const countEl = document.getElementById('skill-dict-count');
+      if (countEl) countEl.textContent = `表示: ${totalVisible}件`;
+
+      const skillGrid = document.getElementById('skill-dict-grid');
+      if (skillGrid) {
+        skillGrid.innerHTML = filteredSkills.length ? filteredSkills.map(sk => {
+          const items = Array.isArray(sk.items) ? sk.items : [];
+          return `
+            <div class="bg-white border border-slate-200 rounded-xl p-4 space-y-2.5 shadow-xs">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <div class="font-bold text-slate-900 text-sm">${escapeHtml(sk.name)}</div>
+                  <div class="text-[11px] text-slate-500">${escapeHtml(sk.desc || '')}</div>
+                </div>
+                <div class="flex gap-1 shrink-0">
+                  <button type="button" onclick="openSkillModal('${escapeHtml(sk.id)}')" class="px-2 py-1 rounded border border-slate-300 text-[11px] hover:bg-slate-50">編集</button>
+                  <button type="button" onclick="deleteEntry('skill', '${escapeHtml(sk.id)}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 text-[11px] hover:bg-rose-50">削除</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                ${items.map(it => `<span onmouseenter="previewTokugiByName('${escapeHtml(it.name)}')" class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] cursor-pointer">${escapeHtml(it.name)} (${it.sp}SP)</span>`).join('')}
+              </div>
+            </div>
+          `;
+        }).join('') : '<div class="text-xs text-slate-500 col-span-full py-4">該当するスキルがありません。</div>';
+      }
+
+      const traitCount = document.getElementById('trait-list-count');
+      if (traitCount) traitCount.textContent = `${filteredTraits.length}件`;
+      const traitList = document.getElementById('trait-manage-list');
+      if (traitList) {
+        traitList.innerHTML = filteredTraits.length ? filteredTraits.map(tr => `
+          <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+            <div>
+              <div class="font-bold text-slate-900">${escapeHtml(tr.name)}</div>
+              <div class="text-slate-600">${escapeHtml(tr.desc || '')}</div>
+            </div>
+            <div class="flex gap-1 shrink-0">
+              <button type="button" onclick="openTraitModal('${escapeHtml(tr.id)}')" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50">編集</button>
+              <button type="button" onclick="deleteEntry('trait', '${escapeHtml(tr.id)}')" class="px-2 py-1 rounded border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">削除</button>
+            </div>
+          </div>
+        `).join('') : '<div class="text-slate-500">該当する特性がありません。</div>';
+      }
+
+      const tokugiCount = document.getElementById('tokugi-list-count');
+      if (tokugiCount) tokugiCount.textContent = `${filteredTokugis.length}件`;
+      const tokugiList = document.getElementById('tokugi-manage-list');
+      if (tokugiList) {
+        tokugiList.innerHTML = filteredTokugis.length ? filteredTokugis.map(tk => `
+          <div onmouseenter="previewTokugiByName('${escapeHtml(tk.name)}')" class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+            <div>
+              <div class="font-bold text-slate-900">${escapeHtml(tk.name)} <span class="text-[11px] font-normal text-amber-700">[${escapeHtml(tk.kind)} / MP${tk.mp ?? 0} / ${escapeHtml(RESIST_LABELS[tk.element] || tk.element)}]</span></div>
+              <div class="text-slate-600">${escapeHtml(tk.desc || '')}</div>
+            </div>
+            <div class="flex gap-1 shrink-0">
+              <button type="button" onclick="openTokugiModal('${escapeHtml(tk.id)}')" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50">編集</button>
+              <button type="button" onclick="deleteEntry('tokugi', '${escapeHtml(tk.id)}')" class="px-2 py-1 rounded border border-rose-200 bg-white text-rose-600 hover:bg-rose-50">削除</button>
+            </div>
+          </div>
+        `).join('') : '<div class="text-slate-500">該当する特技がありません。</div>';
+      }
+
+      const accCount = document.getElementById('accessory-list-count');
+      if (accCount) accCount.textContent = `${ACCESSORIES.length}件`;
+      const accList = document.getElementById('accessory-manage-list');
+      if (accList) {
+        accList.innerHTML = ACCESSORIES.map(acc => {
+          const st = acc.stats || {};
+          const stText = ['hp','mp','atk','def','agi','wis'].filter(k => st[k]).map(k => `${k.toUpperCase()}+${st[k]}`).join(' / ') || '補正なし';
+          return `
+            <div class="flex items-start justify-between gap-2 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+              <div>
+                <div class="font-bold text-slate-900">${escapeHtml(acc.name)}</div>
+                <div class="text-slate-600">${escapeHtml(stText)}</div>
+              </div>
+              <div class="flex gap-1 shrink-0">
+                <button type="button" onclick="openAccessoryModal('${escapeHtml(acc.id)}')" class="px-2 py-1 rounded border border-slate-300 bg-white">編集</button>
+                <button type="button" onclick="deleteEntry('accessory', '${escapeHtml(acc.id)}')" class="px-2 py-1 rounded border border-rose-200 bg-white text-rose-600">削除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    function previewTokugiByName(name) {
+      const box = document.getElementById('skill-tokugi-detail-preview');
+      if (!box) return;
+      const tk = TOKUGI_LIST.find(t => t.name === name);
+      if (!tk) {
+        const mv = MOVE_DATABASE[name];
+        box.textContent = mv ? `${name}: ${mv.desc}（属性: ${RESIST_LABELS[mv.elem] || mv.elem}）` : `${name}: 詳細データ未登録`;
+        return;
+      }
+      box.textContent = `${tk.name} — 種類: ${tk.kind} / 属性: ${RESIST_LABELS[tk.element] || tk.element} / 消費MP: ${tk.mp ?? 0} / 影響: ${tk.scaling || 'なし'} / 対象: ${tk.target || '-'} / ${tk.desc || ''}`;
+    }
+
+    function openEntryModal(kind, editId = null) {
+      populateTokugiFilterSelects();
+      document.getElementById('ec-kind').value = kind;
+      document.getElementById('ec-edit-id').value = editId || '';
+
+      document.getElementById('ec-tokugi-fields').classList.toggle('hidden', kind !== 'tokugi');
+      document.getElementById('ec-skill-lineup-wrap').classList.toggle('hidden', kind !== 'skill');
+      document.getElementById('ec-accessory-fields').classList.toggle('hidden', kind !== 'accessory');
+
+      const titles = { skill: 'スキル', trait: '特性', tokugi: '特技', accessory: 'アクセサリ' };
+      document.getElementById('ec-dialog-title').textContent = `${titles[kind] || '項目'}${editId ? '編集' : '追加'}`;
+
+      document.getElementById('ec-name').value = '';
+      document.getElementById('ec-description').value = '';
+      document.getElementById('ec-skill-lineup').value = '';
+      document.getElementById('ec-tokugi-kind').value = '攻撃';
+      document.getElementById('ec-tokugi-element').value = 'slash';
+      document.getElementById('ec-tokugi-mp').value = '4';
+      document.getElementById('ec-tokugi-scaling').value = '攻撃力';
+      document.getElementById('ec-tokugi-target').value = '敵単体';
+      document.getElementById('ec-tokugi-mult').value = '1.3';
+      document.getElementById('ec-tokugi-base').value = '0';
+      ['hp','mp','atk','def','agi','wis'].forEach(k => { document.getElementById(`ec-acc-${k}`).value = '0'; });
+
+      if (editId) {
+        if (kind === 'skill') {
+          const item = SKILL_TREES.find(x => x.id === editId);
+          if (item) {
+            document.getElementById('ec-name').value = item.name;
+            document.getElementById('ec-description').value = item.desc || '';
+            document.getElementById('ec-skill-lineup').value = (item.items || []).map(i => `${i.name}_${i.sp}`).join('
+');
+          }
+        } else if (kind === 'trait') {
+          const item = TRAITS_LIST.find(x => x.id === editId);
+          if (item) {
+            document.getElementById('ec-name').value = item.name;
+            document.getElementById('ec-description').value = item.desc || '';
+          }
+        } else if (kind === 'tokugi') {
+          const item = TOKUGI_LIST.find(x => x.id === editId);
+          if (item) {
+            document.getElementById('ec-name').value = item.name;
+            document.getElementById('ec-tokugi-kind').value = item.kind || '攻撃';
+            document.getElementById('ec-tokugi-element').value = item.element || 'slash';
+            document.getElementById('ec-tokugi-mp').value = String(item.mp ?? 0);
+            document.getElementById('ec-tokugi-scaling').value = item.scaling || '攻撃力';
+            document.getElementById('ec-tokugi-target').value = item.target || '敵単体';
+            document.getElementById('ec-tokugi-mult').value = String(item.mult ?? 1.0);
+            document.getElementById('ec-tokugi-base').value = String(item.base ?? 0);
+            document.getElementById('ec-description').value = item.desc || '';
+          }
+        } else if (kind === 'accessory') {
+          const item = ACCESSORIES.find(x => x.id === editId);
+          if (item) {
+            document.getElementById('ec-name').value = item.name;
+            document.getElementById('ec-description').value = item.desc || '';
+            ['hp','mp','atk','def','agi','wis'].forEach(k => {
+              document.getElementById(`ec-acc-${k}`).value = String(item.stats?.[k] ?? 0);
+            });
+          }
+        }
+      }
+      refreshEcSkillLineupPreview();
+      document.getElementById('entry-crud-dialog').showModal();
+    }
+
+    function openSkillModal(id) { openEntryModal('skill', id); }
+    function openTraitModal(id) { openEntryModal('trait', id); }
+    function openTokugiModal(id) { openEntryModal('tokugi', id); }
+    function openAccessoryModal(id) { openEntryModal('accessory', id); }
+
+    function addTokugiToEcSkillLineup() {
+      const name = document.getElementById('ec-sf-tokugi-select')?.value;
+      const sp = Number(document.getElementById('ec-sf-tokugi-sp')?.value) || 0;
+      if (!name) return;
+      const ta = document.getElementById('ec-skill-lineup');
+      const cur = ta.value.trim();
+      ta.value = cur ? `${cur}
+${name}_${sp}` : `${name}_${sp}`;
+      refreshEcSkillLineupPreview();
+    }
+
+    function refreshEcSkillLineupPreview() {
+      const raw = document.getElementById('ec-skill-lineup')?.value || '';
+      const lines = raw.split('
+').map(s => s.trim()).filter(Boolean);
+      const countEl = document.getElementById('ec-sf-items-count');
+      const prevEl = document.getElementById('ec-sf-items-preview');
+      if (countEl) countEl.textContent = `${lines.length}項目`;
+      if (prevEl) {
+        prevEl.innerHTML = lines.map(l => `<span class="px-2 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[11px]">${escapeHtml(l)}</span>`).join('');
+      }
+    }
+
+    function saveEntryFromModal(e) {
+      e.preventDefault();
+      const kind = document.getElementById('ec-kind').value;
+      const editId = document.getElementById('ec-edit-id').value;
+      const name = document.getElementById('ec-name').value.trim();
+      const desc = document.getElementById('ec-description').value.trim();
+      if (!name) return;
+
+      if (kind === 'skill') {
+        const items = document.getElementById('ec-skill-lineup').value
+          .split('
+').map(s => s.trim()).filter(Boolean)
+          .map(line => {
+            const idx = line.lastIndexOf('_');
+            return idx === -1 ? { name: line, sp: 0 } : { name: line.slice(0, idx), sp: Number(line.slice(idx + 1)) || 0 };
+          });
+        if (editId) {
+          const target = SKILL_TREES.find(x => x.id === editId);
+          if (target) Object.assign(target, { name, desc, items });
+        } else {
+          SKILL_TREES.push({ id: uid('sk'), name, desc, items });
+        }
+      } else if (kind === 'trait') {
+        if (editId) {
+          const target = TRAITS_LIST.find(x => x.id === editId);
+          if (target) Object.assign(target, { name, desc });
+        } else {
+          TRAITS_LIST.push({ id: uid('t'), name, desc });
+        }
+      } else if (kind === 'tokugi') {
+        const payload = {
+          name,
+          kind: document.getElementById('ec-tokugi-kind').value,
+          element: document.getElementById('ec-tokugi-element').value,
+          mp: Number(document.getElementById('ec-tokugi-mp').value) || 0,
+          scaling: document.getElementById('ec-tokugi-scaling').value,
+          target: document.getElementById('ec-tokugi-target').value.trim() || '敵単体',
+          mult: Number(document.getElementById('ec-tokugi-mult').value) || 1.0,
+          base: Number(document.getElementById('ec-tokugi-base').value) || 0,
+          desc
+        };
+        if (editId) {
+          const target = TOKUGI_LIST.find(x => x.id === editId);
+          if (target) Object.assign(target, payload);
+        } else {
+          TOKUGI_LIST.push({ id: uid('tk'), ...payload });
+        }
+      } else if (kind === 'accessory') {
+        const stats = {};
+        ['hp','mp','atk','def','agi','wis'].forEach(k => {
+          stats[k] = Number(document.getElementById(`ec-acc-${k}`).value) || 0;
+        });
+        if (editId) {
+          const target = ACCESSORIES.find(x => x.id === editId);
+          if (target) Object.assign(target, { name, desc, stats });
+        } else {
+          ACCESSORIES.push({ id: uid('acc'), name, desc, stats });
+        }
+      }
+
+      saveCrudState();
+      renderAll();
+      document.getElementById('entry-crud-dialog').close();
+      showToast(`${name} を保存しました。`);
+    }
+
+    function deleteEntry(kind, id) {
+      if (!confirm('削除しますか？')) return;
+      if (kind === 'skill') SKILL_TREES = SKILL_TREES.filter(x => x.id !== id);
+      if (kind === 'trait') TRAITS_LIST = TRAITS_LIST.filter(x => x.id !== id);
+      if (kind === 'tokugi') TOKUGI_LIST = TOKUGI_LIST.filter(x => x.id !== id);
+      if (kind === 'accessory') ACCESSORIES = ACCESSORIES.filter(x => x.id !== id);
+      saveCrudState();
+      renderAll();
+      showToast('削除しました。');
+    }
+
+    function downloadJson(filename, payload) {
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function exportSkillsToJson() { downloadJson('skills.json', SKILL_TREES); }
+    function exportTraitsToJson() { downloadJson('traits.json', TRAITS_LIST); }
+    function exportTokugisToJson() { downloadJson('tokugis.json', TOKUGI_LIST); }
+    function exportMonstersToJson() { downloadJson('monsters.json', CATALOG_MONSTERS); }
+    function exportAllDataBundleJson() {
+      downloadJson('dqm3rd_backup.json', {
+        monsters: CATALOG_MONSTERS,
+        skills: SKILL_TREES,
+        traits: TRAITS_LIST,
+        tokugis: TOKUGI_LIST,
+        accessories: ACCESSORIES
+      });
+    }
+
+    function onBundleFileSelected(ev) {
+      const file = ev.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (Array.isArray(data.monsters)) CATALOG_MONSTERS = data.monsters;
+          if (Array.isArray(data.skills)) SKILL_TREES = data.skills;
+          if (Array.isArray(data.traits)) TRAITS_LIST = data.traits;
+          if (Array.isArray(data.tokugis)) TOKUGI_LIST = data.tokugis;
+          if (Array.isArray(data.accessories)) ACCESSORIES = data.accessories;
+          saveCrudState();
+          renderAll();
+          showToast('まとめJSONを復元しました。');
+        } catch {
+          showToast('JSONの読み込みに失敗しました。');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function openMonsterModal(id = null) {
+      document.getElementById('cm-edit-id').value = id || '';
+      document.getElementById('cm-dialog-title').textContent = id ? 'モンスター編集' : 'モンスター追加';
+      const m = id ? CATALOG_MONSTERS.find(x => x.id === id) : null;
+      document.getElementById('cm-name').value = m?.name || '';
+      document.getElementById('cm-family').value = m?.family || 'スライム系';
+      document.getElementById('cm-rank').value = m?.rank || 'G';
+      ['hp','mp','atk','def','agi','wis'].forEach(k => {
+        document.getElementById(`cm-${k}`).value = String(m?.stats?.[k] ?? 500);
+      });
+      document.getElementById('cm-traits').value = (m?.traits || []).join(', ');
+      document.getElementById('cm-skills').value = (m?.skills || []).join(', ');
+      document.getElementById('custom-monster-dialog').showModal();
+    }
+
+    function saveMonsterFromModal(e) {
+      e.preventDefault();
+      const id = document.getElementById('cm-edit-id').value;
+      const payload = {
+        id: id || uid('m'),
+        name: document.getElementById('cm-name').value.trim(),
+        size: 'S',
+        family: document.getElementById('cm-family').value,
+        rank: document.getElementById('cm-rank').value,
+        stats: {
+          hp: Number(document.getElementById('cm-hp').value) || 500,
+          mp: Number(document.getElementById('cm-mp').value) || 200,
+          atk: Number(document.getElementById('cm-atk').value) || 300,
+          def: Number(document.getElementById('cm-def').value) || 300,
+          agi: Number(document.getElementById('cm-agi').value) || 300,
+          wis: Number(document.getElementById('cm-wis').value) || 300
+        },
+        traits: document.getElementById('cm-traits').value.split(/[,、]/).map(s => s.trim()).filter(Boolean),
+        skills: document.getElementById('cm-skills').value.split(/[,、]/).map(s => s.trim()).filter(Boolean),
+        resistsBySize: { S: { fire: 0, ice: 0, slash: 0, breath: 0 }, L: { fire: 0, ice: 0, slash: 0, breath: 0 } }
+      };
+      if (id) {
+        const idx = CATALOG_MONSTERS.findIndex(x => x.id === id);
+        if (idx >= 0) CATALOG_MONSTERS[idx] = payload;
+      } else {
+        CATALOG_MONSTERS.push(payload);
+      }
+      saveCrudState();
+      renderAll();
+      document.getElementById('custom-monster-dialog').close();
+      showToast(`${payload.name} を保存しました。`);
+    }
+
+    function deleteMonster(id) {
+      if (!confirm('このモンスターを削除しますか？')) return;
+      CATALOG_MONSTERS = CATALOG_MONSTERS.filter(m => m.id !== id);
+      saveCrudState();
+      renderAll();
+      showToast('モンスターを削除しました。');
+    }
+
+    function resetCatalogFilters() {
+      ['catalog-filter-keyword','catalog-filter-family','catalog-filter-rank','catalog-filter-size','catalog-filter-skill'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      const chk = document.getElementById('catalog-filter-custom-only');
+      if (chk) chk.checked = false;
+      renderCatalog();
+    }
+
+    function renderCatalog() {
+      const skillFilter = document.getElementById('catalog-filter-skill');
+      if (skillFilter) {
+        const cur = skillFilter.value;
+        skillFilter.innerHTML = '<option value="">すべてのスキル</option>' +
+          SKILL_TREES.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+        skillFilter.value = cur;
+      }
+
+      const kw = (document.getElementById('catalog-filter-keyword')?.value || '').trim().toLowerCase();
+      const fam = document.getElementById('catalog-filter-family')?.value || '';
+      const rank = document.getElementById('catalog-filter-rank')?.value || '';
+      const size = document.getElementById('catalog-filter-size')?.value || '';
+      const sk = document.getElementById('catalog-filter-skill')?.value || '';
+
+      const rows = CATALOG_MONSTERS.filter(m => {
+        if (fam && m.family !== fam) return false;
+        if (rank && m.rank !== rank) return false;
+        if (size && m.size !== size) return false;
+        if (sk && !(m.skills || []).includes(sk)) return false;
+        if (kw) {
+          const hay = `${m.name} ${m.family} ${(m.traits || []).join(' ')} ${(m.skills || []).join(' ')}`.toLowerCase();
+          if (!hay.includes(kw)) return false;
+        }
+        return true;
+      });
+
+      const countEl = document.getElementById('catalog-visible-count');
+      if (countEl) countEl.textContent = `表示: ${rows.length}件`;
+
+      const tbody = document.getElementById('catalog-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = rows.map(m => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2.5 px-3 font-semibold text-slate-900">${escapeHtml(m.name)}</td>
+          <td class="py-2.5 px-2">${escapeHtml(m.size)}</td>
+          <td class="py-2.5 px-2">${escapeHtml(m.family)}</td>
+          <td class="py-2.5 px-2">${escapeHtml(m.rank)}</td>
+          <td class="py-2.5 px-2 font-mono">${m.stats?.hp ?? 0}</td>
+          <td class="py-2.5 px-2 font-mono">${m.stats?.mp ?? 0}</td>
+          <td class="py-2.5 px-2 font-mono">${m.stats?.atk ?? 0}</td>
+          <td class="py-2.5 px-2 font-mono">${m.stats?.def ?? 0}</td>
+          <td class="py-2.5 px-2 font-mono">${m.stats?.agi ?? 0}</td>
+          <td class="py-2.5 px-2 font-mono">${m.stats?.wis ?? 0}</td>
+          <td class="py-2.5 px-3 text-xs text-slate-600">${escapeHtml((m.traits || []).join(', '))}</td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <button type="button" onclick="openMonsterModal('${escapeHtml(m.id)}')" class="px-2 py-1 rounded border border-slate-300 text-xs hover:bg-slate-50">編集</button>
+            <button type="button" onclick="deleteMonster('${escapeHtml(m.id)}')" class="px-2 py-1 rounded border border-rose-200 text-rose-600 text-xs hover:bg-rose-50">削除</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function populateMonsterSelects() {
+      const opts = CATALOG_MONSTERS.map(m => `<option value="${escapeHtml(m.id)}">${escapeHtml(m.name)} (${m.size})</option>`).join('');
+      ['dmg-atk-monster','dmg-def-monster','compare-select-a','compare-select-b','party-add-monster'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const cur = el.value;
+        el.innerHTML = opts;
+        if (cur && CATALOG_MONSTERS.some(m => m.id === cur)) el.value = cur;
+      });
+      const moveSel = document.getElementById('dmg-skill-select');
+      if (moveSel) {
+        const cur = moveSel.value;
+        moveSel.innerHTML = Object.keys(MOVE_DATABASE).map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
+        if (cur && MOVE_DATABASE[cur]) moveSel.value = cur;
+      }
+    }
+
+    function calcDamageByCalculatorRule(attacker, defender, moveName, opts = {}) {
+      const db = MOVE_DATABASE[moveName] || { type: 'phys', elem: 'slash', mult: 1.0, base: 0, scale: 0 };
+      const atk = (attacker.stats?.atk || 0) * ({ '-2': 0.5, '-1': 0.75, '0': 1, '1': 1.25, '2': 1.5 }[String(opts.atkStage || 0)] ?? 1);
+      const def = (defender.stats?.def || 0) * ({ '-2': 0.2, '-1': 0.6, '0': 1, '1': 1.4, '2': 1.8 }[String(opts.defStage || 0)] ?? 1);
+      const wis = (attacker.stats?.wis || 0) * ({ '-2': 0.2, '-1': 0.6, '0': 1, '1': 1.4, '2': 1.8 }[String(opts.wisStage || 0)] ?? 1);
+
+      let baseValue = db.type === 'phys' ? Math.max(0, atk * 0.5 - def * 0.25) :
+        (db.type === 'spell' ? (db.base || 0) + wis * (db.scale || 0.5) : (db.base || 300) + (opts.atkLevel || 50) * 1.5);
+      const mult = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : (db.mult || 1.0);
+      const resMap = defender.resistsBySize?.[defender.size] || defender.resists || {};
+      const brkDrop = opts.breakLevel === 'big' ? 25 : (opts.breakLevel === 'small' || opts.breakLevel === 'all') ? 10 : 0;
+      const effRes = Math.max(-100, Math.min(125, (resMap[db.elem] ?? 0) - brkDrop));
+      const resMult = (100 - effRes) / 100;
+      const guardMult = opts.guardMode === 'big' ? 0.1 : (opts.guardMode === 'guard' ? 0.5 : 1.0);
+      const jitter = 0.94 + Math.random() * 0.12;
+      const damage = Math.max(0, Math.round(baseValue * mult * resMult * guardMult * (opts.rocketMult || 1) * jitter));
+      return { damage, effectiveResist: effRes, resistMultiplier: resMult };
+    }
+
+    function renderDamageCalculator() {
+      const box = document.getElementById('dmg-calc-result');
+      if (!box || !CATALOG_MONSTERS.length) return;
+      const atkM = CATALOG_MONSTERS.find(m => m.id === document.getElementById('dmg-atk-monster')?.value) || CATALOG_MONSTERS[0];
+      const defM = CATALOG_MONSTERS.find(m => m.id === document.getElementById('dmg-def-monster')?.value) || CATALOG_MONSTERS[0];
+      const moveName = document.getElementById('dmg-skill-select')?.value || 'ギガブレイク';
+      const mv = MOVE_DATABASE[moveName] || { desc: '', elem: 'slash' };
+      const infoEl = document.getElementById('dmg-move-info');
+      if (infoEl) infoEl.textContent = `${mv.desc}（属性: ${RESIST_LABELS[mv.elem] || mv.elem}）`;
+
+      const opts = {
+        atkLevel: Number(document.getElementById('dmg-atk-level')?.value) || 50,
+        atkStage: Number(document.getElementById('dmg-atk-stage')?.value) || 0,
+        wisStage: Number(document.getElementById('dmg-wis-stage')?.value) || 0,
+        defStage: Number(document.getElementById('dmg-def-stage')?.value) || 0,
+        guardMode: document.getElementById('dmg-guard')?.value || 'none',
+        breakLevel: document.getElementById('dmg-break')?.value || 'none',
+        multOverride: Number(document.getElementById('dmg-mult-override')?.value) || 0,
+        rocketMult: Number(document.getElementById('dmg-rocket')?.value) || 1
+      };
+      const samples = Array.from({ length: 300 }, () => calcDamageByCalculatorRule(atkM, defM, moveName, opts).damage);
+      const minD = Math.min(...samples), maxD = Math.max(...samples);
+      const avgD = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+      const last = calcDamageByCalculatorRule(atkM, defM, moveName, opts);
+      const ko = avgD > 0 ? Math.ceil((defM.stats?.hp || 1) / avgD) : '∞';
+      box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-xs text-slate-600">${escapeHtml(atkM.name)} → ${escapeHtml(defM.name)} (HP ${defM.stats?.hp || 1})</div><div class="text-2xl font-bold text-indigo-700 font-mono">${minD} ～ ${maxD} <span class="text-sm font-normal text-slate-700">平均 ${avgD}</span></div></div><div class="text-xs font-mono bg-white p-3 rounded-lg border border-indigo-100">実質耐性: ${last.effectiveResist} (×${last.resistMultiplier.toFixed(2)}) / 確定: <strong>${ko}発</strong></div></div>`;
+    }
+
+    function renderCompare() {
+      const box = document.getElementById('compare-content');
+      if (!box || CATALOG_MONSTERS.length < 2) return;
+      const a = CATALOG_MONSTERS.find(m => m.id === document.getElementById('compare-select-a')?.value) || CATALOG_MONSTERS[0];
+      const b = CATALOG_MONSTERS.find(m => m.id === document.getElementById('compare-select-b')?.value) || CATALOG_MONSTERS[1];
+      const keys = ['hp','mp','atk','def','agi','wis'];
+      box.innerHTML = `<table class="w-full text-sm border-collapse"><thead><tr class="border-b"><th class="py-2 text-left">項目</th><th class="py-2 text-right">${escapeHtml(a.name)}</th><th class="py-2 text-right">${escapeHtml(b.name)}</th></tr></thead><tbody>${keys.map(k => `<tr class="border-b"><td class="py-1.5 font-semibold">${k.toUpperCase()}</td><td class="py-1.5 text-right font-mono">${a.stats?.[k] ?? 0}</td><td class="py-1.5 text-right font-mono">${b.stats?.[k] ?? 0}</td></tr>`).join('')}</tbody></table>`;
+    }
+
+    function addPartyMember(side) {
+      const id = document.getElementById('party-add-monster')?.value;
+      const m = CATALOG_MONSTERS.find(x => x.id === id);
+      if (!m) return;
+      const cost = m.size === 'L' ? 2 : 1;
+      const used = partyState[side].reduce((s, x) => s + (x.size === 'L' ? 2 : 1), 0);
+      if (used + cost > 4) {
+        showToast('パーティ枠（最大4）を超えています。');
+        return;
+      }
+      partyState[side].push({ ...m, uid: uid('p') });
+      renderParty();
+    }
+
+    function removePartyMember(side, pUid) {
+      partyState[side] = partyState[side].filter(x => x.uid !== pUid);
+      renderParty();
+    }
+
+    function renderParty() {
+      ['ally','enemy'].forEach(side => {
+        const list = document.getElementById(`party-${side}-list`);
+        const slotEl = document.getElementById(`party-${side}-slots`);
+        const arr = partyState[side];
+        const used = arr.reduce((s, x) => s + (x.size === 'L' ? 2 : 1), 0);
+        if (slotEl) slotEl.textContent = `使用枠: ${used} / 4`;
+        if (list) {
+          list.innerHTML = arr.length ? arr.map(m => `<div class="flex items-center justify-between bg-white p-2.5 rounded-lg border border-slate-200 text-xs"><span class="font-semibold">${escapeHtml(m.name)} (${m.size}) / HP ${m.stats?.hp || 0}</span><button type="button" onclick="removePartyMember('${side}','${m.uid}')" class="text-rose-600 hover:underline">外す</button></div>`).join('') : '<div class="text-xs text-slate-400">未編成</div>';
+        }
+      });
+      const allyPower = partyState.ally.reduce((s, m) => s + Object.values(m.stats || {}).reduce((a, b) => a + b, 0), 0);
+      const enemyPower = partyState.enemy.reduce((s, m) => s + Object.values(m.stats || {}).reduce((a, b) => a + b, 0), 0);
+      const resEl = document.getElementById('party-simulation-result');
+      if (resEl) {
+        const rate = (allyPower + enemyPower) > 0 ? Math.round((allyPower / (allyPower + enemyPower)) * 100) : 50;
+        resEl.innerHTML = `総合力: 味方 <strong>${allyPower}</strong> vs 敵 <strong>${enemyPower}</strong> / 推定勝率目安: <strong class="text-indigo-700">${rate}%</strong>`;
+      }
+    }
+
+    function renderAll() {
+      populateMonsterSelects();
+      renderCatalog();
+      renderSkillDictionary();
+      renderDamageCalculator();
+      renderCompare();
+      renderParty();
+    }
+
+    loadCrudState();
+    renderAll();
   </script>
 </body>
 </html>
