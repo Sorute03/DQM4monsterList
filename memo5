@@ -1,0 +1,1511 @@
+(function (root)
+{
+    "use strict";
+
+    const KEY = "dqm4_damage_v1";
+    const PARTY_KEY = "dqm4_party_v1";
+    const DATA_VER = 1;
+    const DATA_FILE = "damage_calc.json";
+    const SCRIPT_SRC = typeof document != "undefined" && document.currentScript ? document.currentScript.src : "";
+    const STAT_KEYS = ["hp", "mp", "atk", "def", "mgc", "spd"];
+    const STAT_LABEL = { hp: "HP", mp: "MP", atk: "攻撃", def: "守備", mgc: "賢さ", spd: "素早" };
+    const STAT_NAME = { 最大HP: "hp", 最大MP: "mp", 攻撃力: "atk", 守備力: "def", かしこさ: "mgc", すばやさ: "spd" };
+    const SIZE_RATE = {
+        S: { hp: 1, mp: 1, atk: 1, def: 1, mgc: 1, spd: 1 },
+        L: { hp: 1.5, mp: 1.5, atk: 1.1, def: 1.1, mgc: 1.1, spd: 1.1 },
+    };
+    const L_RES_PLUS = ["混乱", "眠り", "マヒ", "休み", "毒", "即死"];
+    const RANK_PLUS_MAX = { G: 3, F: 5, E: 10, D: 20, C: 35, B: 50, A: 70, S: 85, X: 100 };
+    const LINEAGE_MARK = {
+        スライム: ["hp", "spd", "mgc"],
+        ドラゴン: ["hp", "mp", "atk"],
+        自然: ["def", "spd", "mgc"],
+        魔獣: ["mp", "def", "spd"],
+        物質: ["atk", "def", "mgc"],
+        悪魔: ["mp", "atk", "def"],
+        ゾンビ: ["hp", "mp", "spd"],
+        "？？？": ["hp", "atk", "mgc"],
+    };
+    const PERSONALITY = [
+        ["普通", "まじめ", 0, 0, 0, 0, 0, 0],
+        ["頑張り屋", "がんばりや", 2, -1, 0, 0, 0, -1],
+        ["情熱家", "じょうねつか", 0, 2, -1, -1, 0, 0],
+        ["勇敢", "ゆうかん", -1, 0, 2, 0, -1, 0],
+        ["負けず嫌い", "まけずぎらい", 0, 0, -1, 2, -1, 0],
+        ["積極的", "せっきょくてき", -1, 1, -1, 0, 0, 1],
+        ["冷静", "れいせい", -1, 0, 0, 0, 2, -1],
+        ["命知らず", "いのちしらず", 0, 0, 1, -1, -1, 1],
+        ["猪突猛進", "ちょとつもうしん", 0, -1, 0, -1, 0, 2],
+        ["楽天家", "らくてんか", 1, -1, 1, 0, 0, -1],
+        ["人情家", "にんじょうか", 0, -1, -1, 1, 1, 0],
+        ["気まぐれ", "きまぐれ", 1, 0, 0, 1, -1, -1],
+        ["高飛車", "たかびしゃ", -1, 1, 0, -1, 1, 0],
+    ];
+    const PERS = {};
+    PERSONALITY.forEach(p =>
+    {
+        const step = {};
+        STAT_KEYS.forEach((k, i) => step[k] = p[2 + i]);
+        PERS[p[0]] = { id: p[0], name: p[1], step };
+    });
+    const PERS_POINT = 100;
+    const ABILITY_ALWAYS = [0, 3, 4];
+    const ABILITY_SLOT_LABEL = ["常時", "Ｌ限定", "Ｌ限定", "Lv20", "Lv40", "Lv60・Ｌ限定"];
+    const ACC_ENH = ["無印", "＋", "＋＋"];
+    const NO_ACC_ABILITY = "徒手空拳";
+    const STAGES = [-2, -1, 0, 1, 2];
+    const AILMENTS = ["毒", "マヒ", "眠り", "混乱", "休み"];
+    const GUARD = [["", "なし"], ["guard", "ぼうぎょ"], ["big", "だいぼうぎょ"]];
+    const TYPE_ORDER = ["物理", "呪文", "体技", "ブレス", "踊り", "その他"];
+    const MAX_LV = 100;
+    const ANC_MAX = 10;
+    const DMG_LIMIT = 999;
+
+    function trunc(v)
+    {
+        const f = Math.fround;
+        return Math.trunc(f(f(v) + f(v < 0 ? -0.0001 : 0.0001)));
+    }
+
+    function ancestorRate(plus, s, key)
+    {
+        const f = Math.fround;
+        const unit = f(0.0002);
+        return f(1 + (key == "hp" ? f(f(plus * unit) * s) : f(f(plus * s) * unit)));
+    }
+
+    function stageRate(stage, pct)
+    {
+        const f = Math.fround;
+        return f(1 + f(stage * f(pct * f(0.01))));
+    }
+
+    function numIn(v, lo, hi, def)
+    {
+        const n = Math.floor(Number(v));
+        return isFinite(n) && n >= lo && n <= hi ? n : def;
+    }
+
+    function realValue(v)
+    {
+        if (v === "" || v == null) return null;
+        const n = Math.floor(Number(v));
+        return isFinite(n) && n >= 1 && n <= 9999 ? n : null;
+    }
+
+    function normalize(s)
+    {
+        return String(s)
+            .replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60))
+            .replace(/[Ａ-Ｚａ-ｚ０-９]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+            .replace(/\s+/g, "")
+            .toLowerCase();
+    }
+
+    function makeDb(raw)
+    {
+        const db = { mons: raw.m || [], byId: {}, byName: {}, skills: raw.sk || [], skillMap: {}, ab: raw.ab || {}, ac: raw.ac || {}, acc: raw.acc || [], accMap: {}, accAb: raw.accAb || [], cond: raw.cond || {}, res: raw.res || [] };
+        db.mons.forEach(m => { db.byId[m.i] = m; db.byName[m.n] = m; });
+        db.skills.forEach(s => db.skillMap[s.n] = s);
+        db.acc.forEach(a => db.accMap[a.n] = a);
+        return db;
+    }
+
+    function newSide(db, m)
+    {
+        m = m || db.mons[0];
+        return {
+            id: m ? m.i : "", size: m && m.z == "L" ? "L" : "S", lv: MAX_LV, pers: "普通", plus: null,
+            anc: [0, 0, 0, 0, 0, 0], skills: [m ? m.sk : "", "", ""], acc: "", accLv: 2, accAb: ["", ""], real: [null, null, null, null, null, null],
+            hpNow: null, mpNow: null, st: { atk: 0, def: 0, mgc: 0, spd: 0, res: 0, power: false, breath: false, anger: false, focus: false, fubaha: 0, cover: false }, ail: [], guard: "",
+        };
+    }
+
+    function cleanSide(db, raw)
+    {
+        const m = raw && (db.byId[raw.id] || db.byName[raw.n]);
+        const s = newSide(db, m);
+        if (!raw || !m) return s;
+        s.size = raw.size == "L" ? "L" : "S";
+        s.lv = numIn(raw.lv, 1, MAX_LV, MAX_LV);
+        s.pers = PERS[raw.pers] ? raw.pers : "普通";
+        s.plus = raw.plus == null || raw.plus === "" ? null : numIn(raw.plus, 0, 100, null);
+        if (Array.isArray(raw.anc)) s.anc = STAT_KEYS.map((k, i) => numIn(raw.anc[i], 0, ANC_MAX, 0));
+        else if (Array.isArray(raw.par) || Array.isArray(raw.gp)) s.anc = STAT_KEYS.map(k => Math.min(ANC_MAX, lineageS(raw, k)));
+        if (Array.isArray(raw.skills)) s.skills = [0, 1, 2].map(i => typeof raw.skills[i] == "string" && db.skillMap[raw.skills[i]] ? raw.skills[i] : "");
+        s.acc = db.accMap[raw.acc] ? raw.acc : "";
+        s.accLv = numIn(raw.accLv, 0, 2, 2);
+        if (Array.isArray(raw.accAb)) s.accAb = [0, 1].map(i => db.accAb.indexOf(raw.accAb[i]) >= 0 ? raw.accAb[i] : "");
+        if (Array.isArray(raw.real)) s.real = [0, 1, 2, 3, 4, 5].map(i => realValue(raw.real[i]));
+        s.hpNow = raw.hpNow == null || raw.hpNow === "" ? null : numIn(raw.hpNow, 1, 99999, null);
+        s.mpNow = raw.mpNow == null || raw.mpNow === "" ? null : numIn(raw.mpNow, 0, 9999, null);
+        const st = raw.st || {};
+        ["atk", "def", "mgc", "spd", "res"].forEach(k => s.st[k] = numIn(st[k], -2, 2, 0));
+        ["power", "breath", "anger", "focus", "cover"].forEach(k => s.st[k] = !!st[k]);
+        s.st.fubaha = numIn(st.fubaha, 0, 2, 0);
+        if (Array.isArray(raw.ail)) s.ail = raw.ail.filter(a => AILMENTS.indexOf(a) >= 0);
+        s.guard = GUARD.some(g => g[0] == raw.guard) ? raw.guard : "";
+        return s;
+    }
+
+    function fromParty(db, p)
+    {
+        const raw = JSON.parse(JSON.stringify(p));
+        raw.lv = MAX_LV;
+        return cleanSide(db, raw);
+    }
+
+    function ancestorS(p, key)
+    {
+        return numIn((p.anc || [])[STAT_KEYS.indexOf(key)], 0, ANC_MAX, 0);
+    }
+
+    function plusMax(m)
+    {
+        return m && RANK_PLUS_MAX[m.r] != null ? RANK_PLUS_MAX[m.r] : 100;
+    }
+
+    function plusOf(m, p)
+    {
+        const mx = plusMax(m);
+        return p.plus == null ? mx : Math.min(mx, Math.max(0, p.plus));
+    }
+
+    function lineageS(p, key)
+    {
+        const has = l => l && LINEAGE_MARK[l] && LINEAGE_MARK[l].indexOf(key) >= 0;
+        const par = (p.par || []).filter(has).length;
+        const gp = (p.gp || []).filter(has).length;
+        const kinds = new Set((p.gp || []).filter(l => LINEAGE_MARK[l])).size;
+        return 2 * par + gp + (kinds >= 4 ? 2 : 0);
+    }
+
+    function abilityRate(db, m, p, key)
+    {
+        const names = [];
+        m.a.forEach((n, i) =>
+        {
+            if (n && (ABILITY_ALWAYS.indexOf(i) >= 0 || p.size == "L") && names.indexOf(n) < 0) names.push(n);
+        });
+        const abs = names.map(n => db.ab[n]).filter(a => a);
+        const metal = abs.find(a => a.c == "メタルボディ");
+        let t = 1;
+        abs.forEach(a =>
+        {
+            if (a.c != "行動回数" || !a.e) return;
+            const v = parseFloat(a.e.split(",")[0]);
+            if (!metal) t = Math.fround(t * Math.fround(1 - Math.fround(v)));
+            else if (key != "def" && key != "spd") t = Math.fround(t * Math.fround(1 - Math.fround(1.5 * Math.fround(v))));
+        });
+        if (key == "hp" && metal) t = Math.fround(t * Math.fround(parseFloat(metal.e.split(",")[0])));
+        return t;
+    }
+
+    function accStat(db, p, key)
+    {
+        const a = db.accMap[p.acc];
+        if (!a) return 0;
+        return Number((a.s[p.accLv] || [])[STAT_KEYS.indexOf(key)]) || 0;
+    }
+
+    function calcStat(db, m, p, key)
+    {
+        const base = m.s[STAT_KEYS.indexOf(key)] || 0;
+        const z = SIZE_RATE[p.size == "L" ? "L" : "S"][key];
+        const rate = ancestorRate(plusOf(m, p), ancestorS(p, key), key);
+        const t = abilityRate(db, m, p, key);
+        const lim = Math.max(1, trunc(Math.fround(base * Math.fround(Math.fround(Math.fround(z) * rate) * t))));
+        const withPers = Math.max(1, lim + (PERS[p.pers] || PERS["普通"]).step[key] * PERS_POINT);
+        const sk = (p.skills || []).map(n => db.skillMap[n]).filter(a => a).reduce((s, a) => s + (a.s[STAT_KEYS.indexOf(key)] || 0), 0);
+        return withPers + sk + accStat(db, p, key);
+    }
+
+    function finalStat(db, m, p, key)
+    {
+        const r = realValue(p.real[STAT_KEYS.indexOf(key)]);
+        return r != null ? r : calcStat(db, m, p, key);
+    }
+
+    function activeAbilities(db, m, p)
+    {
+        const out = [];
+        const seen = new Set();
+        const push = (n, from, on, note) =>
+        {
+            out.push({ name: n, from, on: on && !seen.has(n), note: note || "" });
+            if (on) seen.add(n);
+        };
+        m.a.forEach((n, i) =>
+        {
+            if (!n) return;
+            const on = ABILITY_ALWAYS.indexOf(i) >= 0 || p.size == "L";
+            const noAcc = n == NO_ACC_ABILITY && p.acc && on;
+            push(n, ABILITY_SLOT_LABEL[i], on && !noAcc, noAcc ? "アクセサリー装備中は無効" : (on ? "" : "Ｌサイズのみ"));
+        });
+        (p.skills || []).forEach(sn =>
+        {
+            const sk = db.skillMap[sn];
+            if (!sk) return;
+            sk.l.forEach(l => { if (l[1] == "特性") push(l[0], sk.n + " " + l[2] + "P", true); });
+        });
+        if (p.acc && db.accMap[p.acc]) (p.accAb || []).slice(0, p.accLv).filter(n => n).forEach(n => push(n, "アクセサリー", true));
+        return out;
+    }
+
+    function learnedActions(db, p)
+    {
+        const names = ["攻撃"];
+        (p.skills || []).forEach(sn =>
+        {
+            const sk = db.skillMap[sn];
+            if (sk) sk.l.forEach(l => { if (l[1] == "特技" && db.ac[l[0]] && names.indexOf(l[0]) < 0) names.push(l[0]); });
+        });
+        return names.sort((a, b) => TYPE_ORDER.indexOf(db.ac[a].ty) - TYPE_ORDER.indexOf(db.ac[b].ty));
+    }
+
+    function unitOf(db, p)
+    {
+        const m = db.byId[p.id];
+        if (!m) return null;
+        const stat = {};
+        STAT_KEYS.forEach(k => stat[k] = finalStat(db, m, p, k));
+        const abs = activeAbilities(db, m, p).filter(a => a.on).map(a => Object.assign({ name: a.name }, db.ab[a.name] || {}));
+        const res = db.res.map((rk, i) =>
+        {
+            let v = m.v[i] || 0;
+            if (v >= 255) return 255;
+            if (p.size == "L" && L_RES_PLUS.indexOf(rk) >= 0) v += 50;
+            abs.forEach(a => { if (a.r && a.r[rk] > 0) v += a.r[rk]; });
+            return Math.max(-100, Math.min(200, v));
+        });
+        return { m, p, stat, abs, res };
+    }
+
+    function abOf(u, cate)
+    {
+        return u.abs.filter(a => a.c == cate);
+    }
+
+    function effNums(a)
+    {
+        return String(a.e || "").split(",").map(Number);
+    }
+
+    function condRate(db, name)
+    {
+        return db.cond[name] || [0, 0];
+    }
+
+    function stageStat(db, v, stage, condName)
+    {
+        if (!stage) return v;
+        const c = condRate(db, condName);
+        const r = Math.max(1, trunc(v * stageRate(stage, c[0])));
+        return stage > 0 ? r + stage * c[1] : r;
+    }
+
+    function secretRate(u, round)
+    {
+        const a = abOf(u, "秘めたるチカラ")[0];
+        if (!a) return 1;
+        const e = effNums(a);
+        if (round >= e[2]) return e[3];
+        if (round >= e[0]) return e[1];
+        return 1;
+    }
+
+    function statTrace(db, u, key, round)
+    {
+        let v = u.stat[key];
+        const steps = [["もとの値", v]];
+        if (key == "hp" || key == "mp") return steps;
+        const sr = secretRate(u, round);
+        if (sr != 1) { v = Math.max(1, trunc(v * Math.fround(sr))); steps.push(["秘めたるチカラ ×" + sr, v]); }
+        const stage = (n, cond, label) =>
+        {
+            if (!n) return;
+            v = stageStat(db, v, n, cond);
+            steps.push([label + (n > 0 ? "+" : "") + n, v]);
+        };
+        if (key == "atk")
+        {
+            stage(u.p.st.atk, "攻撃力補正", "攻撃段階");
+            if (u.p.st.power) { v = stageStat(db, v, 1, "ちからため"); steps.push(["ちからため", v]); }
+        }
+        if (key == "def") stage(u.p.st.def, "守備力補正", "守備段階");
+        if (key == "mgc") stage(u.p.st.mgc, "かしこさ補正", "賢さ段階");
+        if (key == "spd") stage(u.p.st.spd, "すばやさ補正", "素早段階");
+        return steps;
+    }
+
+    function battleStat(db, u, key, round)
+    {
+        const t = statTrace(db, u, key, round);
+        return t[t.length - 1][1];
+    }
+
+    function hitRange(s)
+    {
+        const m = String(s).split("-").map(Number);
+        return m.length > 1 ? [m[0], m[1]] : [m[0], m[0]];
+    }
+
+    function isPhysicalAtk(act)
+    {
+        return act.cl == "攻撃" || (act.cl == "ステータスで攻撃" && act.e[0] == "攻撃力");
+    }
+
+    function hasX(act, name)
+    {
+        return (act.x || []).some(x => x[0] == name);
+    }
+
+    function isSpell(act)
+    {
+        return act.ty == "呪文";
+    }
+
+    function canCrit(act)
+    {
+        return act.cl == "攻撃" || isSpell(act);
+    }
+
+    function hpOf(u)
+    {
+        const mx = u.stat.hp;
+        return u.p.hpNow == null ? mx : Math.max(1, Math.min(mx, u.p.hpNow));
+    }
+
+    function clampRes(v)
+    {
+        return Math.max(-100, Math.min(200, Math.trunc(v)));
+    }
+
+    function resistance(db, atk, def, act, crit)
+    {
+        if (!act.at.length) return { r: 0, parts: [] };
+        let best = null;
+        act.at.forEach(attr =>
+        {
+            const idx = db.res.indexOf(attr);
+            if (idx < 0) return;
+            const parts = [];
+            const base = def.res[idx];
+            if (base >= 255) { if (!best || 100 < best.r) best = { r: 100, parts: [attr + " 無効"] }; return; }
+            let r = base;
+            parts.push(attr + " " + base);
+            if (def.p.st.res)
+            {
+                const add = def.p.st.res * condRate(db, "耐性補正")[0];
+                r = clampRes(r + add);
+                parts.push("耐性段階 " + (add > 0 ? "+" : "") + add);
+            }
+            let brk = 0;
+            atk.abs.forEach(a =>
+            {
+                if (a.c == "ガードブレイク" && a.r && a.r[attr]) { brk += a.r[attr]; parts.push(a.name + " " + a.r[attr]); }
+                if (a.c == "指定行動タイプ時にガードブレイク" && a.e == act.ty && a.r && a.r[attr]) { brk += a.r[attr]; parts.push(a.name + " " + a.r[attr]); }
+            });
+            r = clampRes(r + brk);
+            let kill = null;
+            abOf(atk, "系統キラー").forEach(a =>
+            {
+                const e = String(a.e).split(",");
+                if (e[0] == def.m.t && (kill == null || Number(e[2]) < kill.v)) kill = { v: Number(e[2]), name: a.name };
+            });
+            if (kill && kill.v < 0) { r = clampRes(r + kill.v); parts.push(kill.name + " " + kill.v); }
+            if (crit && isSpell(act) && r > 0) { r = 0; parts.push("魔力の暴走で0"); }
+            if (!best || r < best.r) best = { r, parts };
+        });
+        return best || { r: 0, parts: [] };
+    }
+
+    function multiplier(db, atk, def, act, crit, round, target)
+    {
+        const parts = [];
+        let k = 1;
+        const mul = (v, label) => { if (v != 1) { k = Math.fround(k * v); parts.push([label, v]); } };
+        let kill = null;
+        abOf(atk, "系統キラー").forEach(a =>
+        {
+            const e = String(a.e).split(",");
+            if (e[0] == def.m.t && (!kill || Number(e[1]) > kill[1])) kill = [a.name, Number(e[1])];
+        });
+        if (kill) mul(kill[1], kill[0]);
+        (act.x || []).forEach(x =>
+        {
+            if (x[0] == "系統特攻") mul(Number(x[1] == def.m.t ? x[3] : x[2]), "系統特攻");
+        });
+        abOf(atk, "スロット数キラー").forEach(a =>
+        {
+            const e = effNums(a);
+            if ((e[0] == 1 && def.p.size == "S") || (e[0] == 2 && def.p.size == "L")) mul(e[1], a.name);
+        });
+        abOf(atk, "状態変化キラー").forEach(a =>
+        {
+            const m = String(a.e).match(/^\(([^)]*)\),([\d.]+)/);
+            if (m && m[1].split("&").some(s => def.p.ail.indexOf(s) >= 0)) mul(Number(m[2]), a.name);
+        });
+        (act.x || []).forEach(x =>
+        {
+            if (x[0] != "状態変化特攻") return;
+            const list = String(x[1]).replace(/[()]/g, "").split("&");
+            mul(Number(list.some(s => def.p.ail.indexOf(s) >= 0) ? x[3] : x[2]), "状態変化特攻");
+        });
+        abOf(atk, "背水の陣").forEach(a =>
+        {
+            const kx = effNums(a)[0];
+            const mx = atk.stat.hp;
+            const v = mx > 1 ? (kx - 1) * (1 - (hpOf(atk) - 1) / (mx - 1)) + 1 : kx;
+            mul(Math.fround(v), a.name);
+        });
+        abOf(atk, "ロケットスタート").forEach(a =>
+        {
+            const e = effNums(a);
+            const rd = round - (hasX(act, "設置") ? 1 : 0);
+            mul(rd > e[0] ? e[2] : e[1], a.name);
+        });
+        abOf(atk, "HPが一定割合以下で与ダメージアップ").forEach(a =>
+        {
+            const e = effNums(a);
+            if (hpOf(atk) / atk.stat.hp <= e[0] / 100) mul(e[1], a.name);
+        });
+        if (hasX(act, "ブーメラン")) mul(target >= 1 && target <= 4 ? Math.fround(1 - target * 0.2) : 0.2, target + "体目");
+        if (act.at.length) abOf(atk, "属性のコツ").forEach(a =>
+        {
+            const e = String(a.e).split(",");
+            if (act.at.indexOf(e[0]) >= 0) mul(Number(e[2]), a.name);
+        });
+        const st = (on, name, label) => { if (on) mul((condRate(db, name)[0] + 100) / 100, label); };
+        st(atk.p.st.breath && act.ty == "ブレス", "息ダメージ増加補正", "息ダメージ増加");
+        st(atk.p.st.anger, "いかり", "いかり");
+        st(atk.p.st.focus, "集中", "集中");
+        if (!atk.abs.some(a => a.c == "メタルキラー")) abOf(def, "メタルボディ").forEach(a => mul(effNums(a)[0], a.name));
+        const ignoreGuard = atk.abs.some(a => a.c == "心眼") || hasX(act, "心眼回避無効");
+        if (def.p.guard && !ignoreGuard) mul(def.p.guard == "big" ? 0.1 : 0.5, def.p.guard == "big" ? "だいぼうぎょ" : "ぼうぎょ");
+        abOf(def, "会心ガード").forEach(a => { const e = effNums(a); mul(crit ? e[0] : e[1], a.name); });
+        if (isPhysicalAtk(act)) abOf(def, "やいばのボディ").forEach(a => mul(effNums(a)[0], a.name));
+        abOf(def, "HPが一定割合以下で被ダメージダウン").forEach(a =>
+        {
+            const e = effNums(a);
+            if (hpOf(def) / def.stat.hp <= e[0] / 100) mul(e[1], a.name);
+        });
+        if (def.p.st.fubaha && act.ty == "ブレス") mul(Math.fround(condRate(db, "息ダメージ軽減補正")[0] * 0.01 / def.p.st.fubaha), "フバーハ" + def.p.st.fubaha + "段階");
+        st(def.p.st.cover, "みがわり", "みがわり");
+        const res = resistance(db, atk, def, act, crit);
+        if (act.at.length) mul(Math.fround((100 - res.r) / 100), "耐性 " + res.r);
+        if (crit && isSpell(act)) mul(1.5, "魔力の暴走");
+        return { k, parts, res };
+    }
+
+    function baseDamage(db, atk, def, act, crit, round)
+    {
+        const e = act.e;
+        const n = Number;
+        if (act.cl == "攻撃")
+        {
+            const a = crit ? atk.stat.atk : battleStat(db, atk, "atk", round);
+            const d = battleStat(db, def, "def", round);
+            const b = crit ? a : (a - d * 0.5) * 0.5;
+            const f = crit ? "会心は 段階をかける前の攻撃力 " + a + " をそのまま使う（守備力は見ない）" : "(攻撃力 " + a + " − 守備力 " + d + " × 0.5) × 0.5 = " + fmt(b);
+            return { lo: b, hi: b, d: 1 / 16, u: 1 / 16, pow: n(e[1]), hits: hitRange(e[0]), note: crit ? "攻撃力 " + a : "攻撃力 " + a + " 守備力 " + d, f, stats: crit ? [] : [["攻撃する側の攻撃力", atk, "atk"], ["受ける側の守備力", def, "def"]] };
+        }
+        if (act.cl == "ステータスで攻撃")
+        {
+            const key = STAT_NAME[e[0]] || "atk";
+            const a = battleStat(db, atk, key, round);
+            const d = battleStat(db, def, "def", round);
+            const b = (a - Math.trunc(d * n(e[1])) * 0.5) * 0.5;
+            const f = "(" + STAT_LABEL[key] + " " + a + " − 守備力 " + d + " × 守備係数 " + e[1] + " × 0.5) × 0.5 = " + fmt(b);
+            return { lo: b, hi: b, d: 1 / 16, u: 1 / 16, pow: n(e[3]), hits: hitRange(e[2]), note: STAT_LABEL[key] + " " + a + " 守備力 " + d, f, stats: [["攻撃する側の" + STAT_LABEL[key], atk, key], ["受ける側の守備力", def, "def"]] };
+        }
+        if (act.cl == "呪文")
+        {
+            const w = battleStat(db, atk, "mgc", round);
+            const p1 = n(e[0]), p2 = n(e[1]), p3 = n(e[2]), p4 = n(e[3]);
+            const b = p2 - p1 <= 0 ? p4 : (Math.max(p1, Math.min(p2, w)) - p1) / (p2 - p1) * (p4 - p3) + p3;
+            const wc = Math.max(p1, Math.min(p2, w));
+            const f = p2 - p1 <= 0 ? "賢さによらず " + p4 : "賢さ " + w + (wc != w ? "（" + p1 + "～" + p2 + " に収めて " + wc + "）" : "") + " を使い (" + wc + " − " + p1 + ") ÷ (" + p2 + " − " + p1 + ") × (" + p4 + " − " + p3 + ") + " + p3 + " = " + fmt(b);
+            return { lo: b, hi: b, d: 0.05, u: 0.05, pow: 1, hits: [1, 1], note: "賢さ " + w, f, stats: [["攻撃する側の賢さ", atk, "mgc"]] };
+        }
+        if (act.cl == "レベル")
+        {
+            const r = hitRange(e[1]);
+            const add = atk.p.lv * n(e[2]);
+            const f = (r[0] == r[1] ? r[0] : r[0] + "～" + r[1]) + " + Lv " + atk.p.lv + " × " + e[2] + " = " + (r[0] == r[1] ? fmt(r[0] + add) : fmt(r[0] + add) + "～" + fmt(r[1] + add));
+            if (r[0] == r[1]) return { lo: r[0] + add, hi: r[0] + add, d: n(e[3]) / 100, u: n(e[3]) / 100, pow: 1, hits: hitRange(e[0]), note: "Lv " + atk.p.lv, f };
+            return { lo: r[0] + add, hi: r[1] + add, d: 0, u: 0, pow: 1, hits: hitRange(e[0]), note: "Lv " + atk.p.lv, f };
+        }
+        if (act.cl == "ダメージ") return { lo: n(e[1]), hi: n(e[2]), d: 0, u: 0, pow: 1, hits: hitRange(e[0]), note: "", f: "能力によらず " + e[1] + "～" + e[2] + " の一様" };
+        if (act.cl == "固定") return { lo: n(e[1]), hi: n(e[2]) + (n(e[1]) != n(e[2]) ? 1 : 0), d: 0, u: 0, pow: 1, hits: hitRange(e[0]), note: "", fixed: true, f: "固定 " + e[1] + "～" + e[2] + "（倍率・耐性はかからない）" };
+        if (act.cl == "消費MP攻撃")
+        {
+            const mp = atk.p.mpNow != null ? Math.min(atk.p.mpNow, atk.stat.mp) : atk.stat.mp;
+            return { lo: mp * n(e[0]), hi: mp * n(e[0]), d: 0, u: 0, pow: 1, hits: [1, 1], note: "MP " + mp, f: "残りMP " + mp + " × " + e[0] + " = " + fmt(mp * n(e[0])) };
+        }
+        return null;
+    }
+
+    function rensoku(atk, act)
+    {
+        if (act.cl != "攻撃" || act.tg != "敵単体" || act.e[0] != "1") return 1;
+        let h = 1;
+        abOf(atk, "れんぞく").forEach(a => { h = Math.max(h, effNums(a)[0] || 1); });
+        return h;
+    }
+
+    function damage(db, atk, def, actName, crit, round, target)
+    {
+        const act = db.ac[actName];
+        if (!act || !atk || !def) return null;
+        if (crit && !canCrit(act)) return null;
+        const b = baseDamage(db, atk, def, act, crit, round);
+        if (!b) return null;
+        const mk = b.fixed ? { k: 1, parts: [], res: { r: 0, parts: [] } } : multiplier(db, atk, def, act, crit, round, target || 1);
+        const lim = act.lim > 0 ? act.lim : DMG_LIMIT;
+        const split = rensoku(atk, act);
+        const hunter = abOf(atk, "メタルハンター").map(a => effNums(a)[0]);
+        const metalCut = hasX(act, "メタル斬り");
+        const f = Math.fround;
+        const tr = [];
+        const fin = (bv, side) =>
+        {
+            const e = f(f(f(b.pow) * mk.k) * Math.max(bv, 0));
+            const t = { base: Math.max(bv, 0), e };
+            tr[side] = t;
+            let lo, hi;
+            if (e < 0)
+            {
+                lo = Math.min(f(e - f(b.d * e)), -1);
+                hi = Math.min(f(f(b.u * e) + e), lo);
+            }
+            else
+            {
+                lo = Math.max(f(e - f(b.d * e)), 0);
+                hi = Math.max(f(f(b.u * e) + e), lo);
+            }
+            t.lo = lo; t.hi = hi;
+            lo = f(lo / split);
+            hi = f(hi / split);
+            t.loS = lo; t.hiS = hi;
+            const sign = mk.k > 0 ? 1 : -1;
+            const one = (v, extra) =>
+            {
+                let x = Math.trunc(v);
+                if (split > 1 && x > 0) x += extra;
+                if (mk.k != 0)
+                {
+                    hunter.forEach(h => { x = Math.trunc(f(f(atk.p.lv * h) * sign) + x); });
+                    if (metalCut) x = Math.trunc(x + sign);
+                }
+                x = Math.max(-lim, Math.min(lim, x));
+                if (mk.k > 0 && !b.fixed && x == 0) x = side;
+                return x;
+            };
+            const top = hi > lo ? hi - 0.0001 : hi;
+            t.out = side ? one(top, 2) : one(lo, -1);
+            return t.out;
+        };
+        const per = [fin(b.lo, 0), fin(b.hi, 1)].sort((x, y) => x - y);
+        const hits = b.hits.map(h => h * split);
+        const add = hunter.reduce((s, h) => s + atk.p.lv * h, 0);
+        return { act, base: b, mul: mk, lim, split, add, metalCut: metalCut && mk.k != 0, per, hits, avg: (per[0] + per[1]) / 2, tr, crit };
+    }
+
+    function hitInfo(db, atk, def, actName, round)
+    {
+        const act = db.ac[actName];
+        if (!act) return null;
+        let crit = null;
+        let critFixed = false;
+        if (act.p && act.cl == "攻撃")
+        {
+            const r = act.p[0] || [0, 100, 0];
+            const sum = r[1] + r[2];
+            return { hit: 100 - r[0], crit: sum > 0 ? r[2] / sum * 100 : 0, fixed: true, kind: "会心", fh: "特技の確率：ミス " + r[0] + "%・通常 " + r[1] + "・会心 " + r[2] + "（会心は 当たったうちの " + r[2] + " ÷ (" + r[1] + " + " + r[2] + ")）。回避・会心率アップは関係しない" };
+        }
+        const hpRate = u => hpOf(u);
+        const pinch = (u, cate) =>
+        {
+            let v = 1;
+            const hp = hpRate(u), mx = u.stat.hp;
+            abOf(u, cate).forEach(a =>
+            {
+                const e = effNums(a);
+                if (hp <= Math.trunc(mx * 0.25 + 0.00001)) v *= e[1];
+                else if (hp <= Math.trunc(mx / 2)) v *= e[0];
+            });
+            return v;
+        };
+        const bareOf = idx =>
+        {
+            let v = 1;
+            if (!atk.p.acc) abOf(atk, "徒手空拳").forEach(a => { v *= effNums(a)[idx] || 1; });
+            return v;
+        };
+        const upOf = cate =>
+        {
+            let v = 1, n = "";
+            abOf(atk, cate).forEach(a => { const x = effNums(a)[0] || 1; if (x > v) { v = x; n = a.name; } });
+            return { v, n };
+        };
+        let fc = "";
+        const critText = (label, st, div, up, upName, pc, bare) =>
+        {
+            let t = label + " " + st + " ÷ " + div;
+            if (up != 1) t += " × " + upName + " " + fmt(up);
+            if (pc != 1) t += " × ピンチ " + fmt(pc);
+            if (bare != 1) t += " × 徒手空拳 " + fmt(bare);
+            return t;
+        };
+        if (act.cl == "攻撃")
+        {
+            const sp = battleStat(db, atk, "spd", round), cu = upOf("会心UP"), up = cu.v, pc = pinch(atk, "ひんしで会心"), bare = bareOf(0);
+            crit = Math.min(100, sp / 250 * up * pc * bare);
+            fc = "会心率 = " + critText("素早さ", sp, 250, up, cu.n, pc, bare) + " = " + fmt(crit) + "%";
+        }
+        else if (isSpell(act))
+        {
+            const w = battleStat(db, atk, "mgc", round), mu = upOf("魔力の暴走UP"), up = mu.v, pc = pinch(atk, "ひんしで魔力の暴走"), bare = bareOf(1);
+            crit = Math.min(100, w / 200 * up * pc * bare);
+            fc = "魔力の暴走率 = " + critText("賢さ", w, 200, up, mu.n, pc, bare) + " = " + fmt(crit) + "%";
+        }
+        else fc = "この特技は会心・魔力の暴走にならない";
+        if (!isPhysicalAtk(act)) return { hit: 100, crit, fixed: critFixed, kind: isSpell(act) ? "魔力の暴走" : "会心", fc, fh: "攻撃型の特技ではないので必ず当たる" };
+        const sure = hasX(act, "心眼回避無効");
+        let ev = 0;
+        let fh = "心眼回避無効の特技なので回避されない";
+        if (!sure)
+        {
+            let mk = 1;
+            abOf(def, "みかわしアップ").forEach(a => { mk += (effNums(a)[0] || 1) - 1; });
+            const ds = battleStat(db, def, "spd", round), as = battleStat(db, atk, "spd", round);
+            ev = ((ds - as) + 50) / 50 * mk;
+            ev = Math.max(0, Math.min(50, ev));
+            fh = "回避率 = (受ける側の素早さ " + ds + " − 攻撃する側の素早さ " + as + " + 50) ÷ 50" + (mk != 1 ? " × みかわしアップ " + fmt(mk) : "") + " = " + fmt(ev) + "%";
+        }
+        return { hit: 100 - ev, crit, ev, kind: "会心", fc, fh, fh2: "命中率 = 100 − 回避率 " + fmt(ev) + "% = " + fmt(100 - ev) + "%" };
+    }
+
+    function emptyData(db)
+    {
+        const a = newSide(db, db.mons[0]);
+        const d = newSide(db, db.mons[1] || db.mons[0]);
+        return { v: DATA_VER, a, d, act: "攻撃", round: 1, target: 1, pins: [] };
+    }
+
+    function load(db, store)
+    {
+        let raw = null;
+        try { raw = JSON.parse(store.getItem(KEY) || "null"); } catch (e) { raw = null; }
+        const data = emptyData(db);
+        if (!raw || typeof raw != "object") return data;
+        if (raw.a) data.a = cleanSide(db, raw.a);
+        if (raw.d) data.d = cleanSide(db, raw.d);
+        if (typeof raw.act == "string") data.act = raw.act;
+        data.round = numIn(raw.round, 1, 99, 1);
+        data.target = numIn(raw.target, 1, 4, 1);
+        if (Array.isArray(raw.pins)) data.pins = raw.pins.filter((id, i, a) => typeof id == "string" && db.byId[id] && a.indexOf(id) == i);
+        return data;
+    }
+
+    function partyMembers(store)
+    {
+        let raw = null;
+        try { raw = JSON.parse(store.getItem(PARTY_KEY) || "null"); } catch (e) { raw = null; }
+        const out = [];
+        if (!raw || !Array.isArray(raw.sets)) return out;
+        raw.sets.forEach((s, si) =>
+        {
+            if (!s) return;
+            [["party", "パーティー"], ["standby", "スタンバイ"]].forEach(g =>
+            {
+                (s[g[0]] || []).forEach((p, pi) =>
+                {
+                    if (p && p.id != null) out.push({ label: (s.name || "編成" + (si + 1)) + "・" + g[1] + (pi + 1), p });
+                });
+            });
+        });
+        return out;
+    }
+
+    function el(tag, cls, text)
+    {
+        const e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text != null) e.textContent = text;
+        return e;
+    }
+
+    function sel(options, value, attrs)
+    {
+        const s = el("select");
+        options.forEach(o =>
+        {
+            const op = el("option", null, o[1]);
+            op.value = o[0];
+            if (String(o[0]) == String(value)) op.selected = true;
+            s.appendChild(op);
+        });
+        Object.keys(attrs || {}).forEach(k => s.setAttribute(k, attrs[k]));
+        return s;
+    }
+
+    function field(label, ctrl, cls)
+    {
+        const w = el("label", "dc-f" + (cls ? " " + cls : ""));
+        w.appendChild(el("span", "dc-fl", label));
+        w.appendChild(ctrl);
+        return w;
+    }
+
+    function link(text, url)
+    {
+        const a = el("a", null, text);
+        a.href = url;
+        a.target = "_blank";
+        return a;
+    }
+
+    function statText(arr)
+    {
+        const t = STAT_KEYS.map((k, i) => Number(arr[i]) ? STAT_LABEL[k] + (arr[i] > 0 ? "+" : "−") + Math.abs(arr[i]) : "").filter(x => x);
+        return t.length ? "（" + t.join(" ") + "）" : "";
+    }
+
+    function accLabel(a, lv)
+    {
+        return a.n + statText(a.s[lv] || a.s[a.s.length - 1] || []);
+    }
+
+    function persDesc(id)
+    {
+        const pp = PERS[id] || PERS["普通"];
+        return statText(STAT_KEYS.map(k => pp.step[k] * PERS_POINT)).replace(/^（|）$/g, "") || "能力の補正なし";
+    }
+
+    function persLabel(id)
+    {
+        const pp = PERS[id];
+        const arr = STAT_KEYS.map(k => pp.step[k] * PERS_POINT);
+        return pp.name + (statText(arr) || "（補正なし）");
+    }
+
+    function fmt(v)
+    {
+        return Math.round(v * 1000) / 1000;
+    }
+
+    function initTool(host, raw)
+    {
+        const db = makeDb(raw);
+        if (!db.mons.length) return;
+        let storage = null;
+        try { storage = root.localStorage; storage.getItem(KEY); } catch (e) { storage = null; }
+        const mem = {};
+        const store = storage || { getItem: k => mem[k] || null, setItem: (k, v) => { mem[k] = v; } };
+        const data = load(db, store);
+        const save = () => { try { store.setItem(KEY, JSON.stringify(data)); } catch (e) { } };
+        const listId = "dc-mons-list";
+
+        host.textContent = "";
+        const dl = el("datalist");
+        dl.id = listId;
+        db.mons.forEach(m => { const o = el("option"); o.value = m.n; dl.appendChild(o); });
+        host.appendChild(dl);
+        const top = el("div", "dc-top");
+        const swap = el("button", "dc-btn", "攻撃と受ける側を入れ替える");
+        swap.type = "button";
+        swap.addEventListener("click", () => { const t = data.a; data.a = data.d; data.d = t; save(); render(); });
+        top.appendChild(swap);
+        host.appendChild(top);
+        const sides = el("div", "dc-sides");
+        host.appendChild(sides);
+        const battle = el("div", "dc-battle");
+        host.appendChild(battle);
+        const result = el("div", "dc-result");
+        host.appendChild(result);
+
+        function sidePanel(key, title)
+        {
+            const p = data[key];
+            const m = db.byId[p.id];
+            const box = el("div", "dc-side dc-side-" + key);
+            box.appendChild(el("h3", "dc-h", title));
+            const members = partyMembers(store);
+            if (members.length)
+            {
+                const s = sel([["", "編成から読み込む"]].concat(members.map((x, i) => [String(i), x.label + "：" + ((db.byId[x.p.id] || db.byName[x.p.n] || {}).n || x.p.n || "")])), "");
+                s.className = "dc-import";
+                s.addEventListener("change", () =>
+                {
+                    const x = members[Number(s.value)];
+                    if (!x) return;
+                    const keep = { lv: p.lv, st: p.st, ail: p.ail, guard: p.guard };
+                    data[key] = Object.assign(fromParty(db, x.p), keep);
+                    save();
+                    render();
+                });
+                box.appendChild(s);
+            }
+            const row1 = el("div", "dc-row");
+            const mi = el("input", "dc-mons");
+            mi.setAttribute("list", listId);
+            mi.value = m ? m.n : "";
+            mi.placeholder = "モンスター名";
+            mi.addEventListener("change", () =>
+            {
+                const q = normalize(mi.value);
+                const hit = db.byName[mi.value] || db.mons.find(x => normalize(x.n) == q || normalize(x.k) == q) || db.mons.find(x => normalize(x.n).indexOf(q) >= 0 || normalize(x.k).indexOf(q) >= 0);
+                if (!hit || !q) { mi.value = m ? m.n : ""; return; }
+                const keep = { lv: p.lv, st: p.st, ail: p.ail, guard: p.guard };
+                data[key] = Object.assign(newSide(db, hit), keep);
+                save();
+                render();
+            });
+            row1.appendChild(field("モンスター", mi, "dc-f-wide"));
+            box.appendChild(row1);
+            if (!m) return box;
+
+            const row2 = el("div", "dc-row");
+            const bind = (ctrl, fn) => { ctrl.addEventListener("change", () => { fn(ctrl.value, ctrl); save(); render(); }); return ctrl; };
+            row2.appendChild(field("サイズ", bind(sel([["S", "S"], ["L", "L"]], p.size), v => p.size = v == "L" ? "L" : "S")));
+            const lv = el("input");
+            lv.type = "number"; lv.min = 1; lv.max = MAX_LV; lv.value = p.lv;
+            row2.appendChild(field("Lv", bind(lv, v => p.lv = numIn(v, 1, MAX_LV, p.lv)), "dc-f-num"));
+            const pf = field("性格", bind(sel(PERSONALITY.map(x => [x[0], persLabel(x[0])]), p.pers), v => p.pers = PERS[v] ? v : "普通"), "dc-f-sel");
+            pf.appendChild(el("span", "dc-f-desc", persDesc(p.pers)));
+            row2.appendChild(pf);
+            const pl = el("input");
+            const pmx = plusMax(m);
+            pl.type = "number"; pl.min = 0; pl.max = pmx; pl.value = p.plus == null ? "" : Math.min(p.plus, pmx);
+            pl.placeholder = "最大 " + pmx;
+            row2.appendChild(field("プラス値", bind(pl, v => p.plus = v === "" ? null : numIn(v, 0, 100, null)), "dc-f-num"));
+            box.appendChild(row2);
+
+            const anc = el("div", "dc-anc");
+            anc.appendChild(el("span", "dc-fl", "先祖補正"));
+            const ancOpts = [];
+            for (let i = 0; i <= ANC_MAX; i++) ancOpts.push([i, String(i)]);
+            const ar = el("div", "dc-row");
+            STAT_KEYS.forEach((k, i) => ar.appendChild(field(STAT_LABEL[k], bind(sel(ancOpts, p.anc[i]), x => p.anc[i] = numIn(x, 0, ANC_MAX, 0)))));
+            anc.appendChild(ar);
+            box.appendChild(anc);
+
+            const row3 = el("div", "dc-row");
+            const skOpts = [["", "なし"]].concat(db.skills.slice().sort((a, b) => a.k < b.k ? -1 : a.k > b.k ? 1 : 0).map(s => [s.n, s.n]));
+            p.skills.forEach((v, i) => row3.appendChild(field("スキル" + (i + 1), bind(sel(skOpts, v), x => { p.skills[i] = x && p.skills.indexOf(x) < 0 ? x : (x ? p.skills[i] : ""); }))));
+            box.appendChild(row3);
+
+            const row4 = el("div", "dc-row");
+            const af = field("アクセサリー", bind(sel([["", "なし"]].concat(db.acc.map(a => [a.n, accLabel(a, p.acc ? p.accLv : 2)])), p.acc), v => p.acc = db.accMap[v] ? v : ""), "dc-f-sel");
+            if (p.acc) af.appendChild(el("span", "dc-f-desc", statText(db.accMap[p.acc].s[p.accLv] || []).replace(/^（|）$/g, "") || "能力の補正なし"));
+            row4.appendChild(af);
+            if (p.acc)
+            {
+                const ca = db.accMap[p.acc];
+                row4.appendChild(field("強化", bind(sel(ACC_ENH.map((x, i) => [i, x + statText(ca.s[i] || [])]), p.accLv), v => p.accLv = numIn(v, 0, 2, 2))));
+                const abOpts = [["", "なし"]].concat(db.accAb.map(n => [n, n]));
+                for (let i = 0; i < p.accLv; i++) row4.appendChild(field("付与特性" + (i + 1), bind(sel(abOpts, p.accAb[i]), v => p.accAb[i] = v)));
+            }
+            box.appendChild(row4);
+
+            const tbl = el("table", "dc-stat");
+            const tr1 = el("tr"), tr2 = el("tr"), tr3 = el("tr");
+            tr1.appendChild(el("th", null, "能力"));
+            tr2.appendChild(el("th", null, "最大"));
+            tr3.appendChild(el("th", null, "実数値"));
+            STAT_KEYS.forEach((k, i) =>
+            {
+                tr1.appendChild(el("th", null, STAT_LABEL[k]));
+                tr2.appendChild(el("td", null, String(calcStat(db, m, p, k))));
+                const td = el("td");
+                const inp = el("input");
+                inp.type = "number"; inp.min = 1; inp.max = 9999;
+                inp.value = p.real[i] == null ? "" : p.real[i];
+                inp.placeholder = String(calcStat(db, m, p, k));
+                td.appendChild(bind(inp, v => p.real[i] = realValue(v)));
+                tr3.appendChild(td);
+            });
+            const thead = el("thead");
+            thead.appendChild(tr1);
+            tbl.appendChild(thead);
+            const tb = el("tbody");
+            tb.appendChild(tr2);
+            tb.appendChild(tr3);
+            tbl.appendChild(tb);
+            const tw = el("div", "dc-stat-wrap");
+            tw.appendChild(tbl);
+            box.appendChild(tw);
+
+            const abl = el("div", "dc-abs");
+            abl.appendChild(el("span", "dc-fl", "特性"));
+            activeAbilities(db, m, p).forEach(a =>
+            {
+                const info = db.ab[a.name];
+                const c = el(info ? "a" : "span", "dc-ab" + (a.on ? "" : " dc-ab-off"), a.name);
+                if (info) { c.href = info.u; c.target = "_blank"; c.title = a.from + (a.note ? "（" + a.note + "）" : "") + "　" + (info.x || ""); }
+                abl.appendChild(c);
+            });
+            box.appendChild(abl);
+
+            const row5 = el("div", "dc-row dc-state");
+            const hp = el("input");
+            const maxHp = finalStat(db, m, p, "hp");
+            hp.type = "number"; hp.min = 1; hp.max = maxHp; hp.value = p.hpNow == null ? "" : p.hpNow;
+            hp.placeholder = String(maxHp);
+            row5.appendChild(field("残りHP", bind(hp, v => p.hpNow = v === "" ? null : numIn(v, 1, 99999, null)), "dc-f-num"));
+            const stOpts = STAGES.map(v => [v, v > 0 ? "+" + v : String(v)]);
+            [["atk", "攻撃段階"], ["def", "守備段階"], ["mgc", "賢さ段階"], ["spd", "素早段階"], ["res", "耐性段階"]].forEach(x =>
+                row5.appendChild(field(x[1], bind(sel(stOpts, p.st[x[0]]), v => p.st[x[0]] = numIn(v, -2, 2, 0)))));
+            const pw = el("input");
+            pw.type = "checkbox"; pw.checked = p.st.power;
+            pw.addEventListener("change", () => { p.st.power = pw.checked; save(); render(); });
+            row5.appendChild(field("ちからため", pw, "dc-f-chk"));
+            const chk = (k, label) =>
+            {
+                const c = el("input");
+                c.type = "checkbox"; c.checked = !!p.st[k];
+                c.addEventListener("change", () => { p.st[k] = c.checked; save(); render(); });
+                row5.appendChild(field(label, c, "dc-f-chk"));
+            };
+            if (key == "a")
+            {
+                chk("anger", "いかり");
+                chk("focus", "集中");
+                chk("breath", "息ダメージ増加");
+            }
+            else
+            {
+                row5.appendChild(field("フバーハ", bind(sel([[0, "なし"], [1, "1段階"], [2, "2段階"]], p.st.fubaha), v => p.st.fubaha = numIn(v, 0, 2, 0))));
+                chk("cover", "みがわり");
+            }
+            row5.appendChild(field("防御", bind(sel(GUARD, p.guard), v => p.guard = v)));
+            const mp = el("input");
+            mp.type = "number"; mp.min = 0; mp.max = 9999; mp.value = p.mpNow == null ? "" : p.mpNow;
+            mp.placeholder = String(finalStat(db, m, p, "mp"));
+            row5.appendChild(field("残りMP", bind(mp, v => p.mpNow = v === "" ? null : numIn(v, 0, 9999, null)), "dc-f-num"));
+            box.appendChild(row5);
+            const row6 = el("div", "dc-row dc-ail");
+            row6.appendChild(el("span", "dc-fl", "状態異常"));
+            AILMENTS.forEach(a =>
+            {
+                const c = el("input");
+                c.type = "checkbox"; c.checked = p.ail.indexOf(a) >= 0;
+                c.addEventListener("change", () => { p.ail = AILMENTS.filter(x => x == a ? c.checked : p.ail.indexOf(x) >= 0); save(); render(); });
+                row6.appendChild(field(a, c, "dc-f-chk"));
+            });
+            box.appendChild(row6);
+            return box;
+        }
+
+        function rangeText(r)
+        {
+            if (!r) return "-";
+            const h = r.hits[0] == r.hits[1] ? r.hits[0] : r.hits[0] + "～" + r.hits[1];
+            const v = r.per[0] < 0 ? "回復 " + (-r.per[1]) + "～" + (-r.per[0]) : r.per[0] + "～" + r.per[1];
+            return v + (r.hits[1] > 1 ? " ×" + h + "回" : "");
+        }
+
+        function perText(r)
+        {
+            if (!r) return "-";
+            return r.per[0] < 0 ? "回復 " + (-r.per[1]) + "～" + (-r.per[0]) : r.per[0] == r.per[1] ? String(r.per[0]) : r.per[0] + "～" + r.per[1];
+        }
+
+        function totalText(r)
+        {
+            if (!r) return "";
+            const lo = r.per[0] * r.hits[0], hi = r.per[1] * r.hits[1];
+            if (r.per[0] < 0) return "回復 " + (-r.per[1] * r.hits[1]) + "～" + (-lo);
+            return lo == hi ? String(lo) : lo + "～" + hi;
+        }
+
+        function avgText(r)
+        {
+            if (!r) return "-";
+            const v = avgTotal(r);
+            return String(Math.round(Math.abs(v) * 10) / 10) + (v < 0 ? "回復" : "");
+        }
+
+        function renderBattle(atk, def)
+        {
+            battle.textContent = "";
+            const names = atk ? learnedActions(db, atk.p) : ["攻撃"];
+            if (!db.ac[data.act]) data.act = names[0];
+            const others = Object.keys(db.ac).filter(n => names.indexOf(n) < 0).sort((a, b) => TYPE_ORDER.indexOf(db.ac[a].ty) - TYPE_ORDER.indexOf(db.ac[b].ty) || (normalize(a) < normalize(b) ? -1 : normalize(a) > normalize(b) ? 1 : 0));
+            const row = el("div", "dc-row");
+            const all = names.concat(others);
+            const learned = n => names.indexOf(n) >= 0;
+            const af = el("div", "dc-f dc-f-wide dc-cb");
+            af.appendChild(el("span", "dc-fl", "使う特技（" + db.ac[data.act].ty + (learned(data.act) ? "" : "・覚えていない") + "）"));
+            const ai = el("input", "dc-act");
+            ai.type = "text";
+            ai.value = data.act;
+            ai.placeholder = "特技名で検索";
+            ai.setAttribute("autocomplete", "off");
+            af.appendChild(ai);
+            const ul = el("ul", "dc-sugg");
+            ul.hidden = true;
+            af.appendChild(ul);
+            let cand = [];
+            let cur = -1;
+            const pick = n =>
+            {
+                ul.hidden = true;
+                if (!n || !db.ac[n]) { ai.value = data.act; return; }
+                data.act = n;
+                save();
+                render();
+            };
+            const mark = () => Array.prototype.forEach.call(ul.children, (li, i) => li.classList.toggle("dc-sugg-on", i == cur));
+            const fill = () =>
+            {
+                const q = normalize(ai.value);
+                cand = q ? all.filter(n => normalize(n).indexOf(q) >= 0) : all.slice();
+                cur = cand.length ? 0 : -1;
+                ul.textContent = "";
+                cand.forEach((n, i) =>
+                {
+                    const li = el("li", i > 0 && learned(cand[i - 1]) && !learned(n) ? "dc-sugg-sep" : null);
+                    li.appendChild(el("span", null, n));
+                    li.appendChild(el("small", null, db.ac[n].ty + (learned(n) ? "・覚えている" : "")));
+                    li.addEventListener("mousedown", ev => { ev.preventDefault(); pick(n); });
+                    ul.appendChild(li);
+                });
+                if (!cand.length) ul.appendChild(el("li", "dc-sugg-empty", "見つかりません"));
+                mark();
+                ul.hidden = false;
+            };
+            ai.addEventListener("focus", () => { ai.select(); fill(); });
+            ai.addEventListener("input", fill);
+            ai.addEventListener("blur", () => { ul.hidden = true; ai.value = data.act; });
+            ai.addEventListener("keydown", ev =>
+            {
+                if (ev.key == "ArrowDown" || ev.key == "ArrowUp")
+                {
+                    ev.preventDefault();
+                    if (ul.hidden) { fill(); return; }
+                    if (!cand.length) return;
+                    cur = (cur + (ev.key == "ArrowDown" ? 1 : cand.length - 1)) % cand.length;
+                    mark();
+                    const li = ul.children[cur];
+                    if (li && li.scrollIntoView) li.scrollIntoView({ block: "nearest" });
+                }
+                else if (ev.key == "Enter")
+                {
+                    ev.preventDefault();
+                    if (cur >= 0) pick(cand[cur]);
+                }
+                else if (ev.key == "Escape")
+                {
+                    ul.hidden = true;
+                    ai.value = data.act;
+                    ai.blur();
+                }
+            });
+            row.appendChild(af);
+            const rd = el("input");
+            rd.type = "number"; rd.min = 1; rd.max = 99; rd.value = data.round;
+            rd.addEventListener("change", () => { data.round = numIn(rd.value, 1, 99, 1); save(); render(); });
+            row.appendChild(field("ラウンド", rd, "dc-f-num"));
+            if (hasX(db.ac[data.act], "ブーメラン"))
+            {
+                const tg = sel([1, 2, 3, 4].map(v => [v, v + "体目"]), data.target);
+                tg.addEventListener("change", () => { data.target = numIn(tg.value, 1, 4, 1); save(); render(); });
+                row.appendChild(field("当たる順", tg));
+            }
+            battle.appendChild(row);
+            return names;
+        }
+
+        function avgTotal(r)
+        {
+            if (!r) return null;
+            return r.avg * (r.hits[0] + r.hits[1]) / 2;
+        }
+
+        function statLine(u, key, label)
+        {
+            const t = statTrace(db, u, key, data.round);
+            return label + "：" + t.map((s, i) => i ? s[0] + " " + s[1] : String(s[1])).join(" → ");
+        }
+
+        function flowList(r, hi, crit)
+        {
+            const ol = el("ol", "dc-flow");
+            const li = (s, sub) =>
+            {
+                const x = el("li", null, s);
+                if (sub && sub.length)
+                {
+                    const ul = el("ul");
+                    sub.forEach(t => ul.appendChild(el("li", null, t)));
+                    x.appendChild(ul);
+                }
+                ol.appendChild(x);
+                return x;
+            };
+            if (!r) { li("計算できません"); return ol; }
+            const b = r.base;
+            if (hi && !crit)
+            {
+                li(hi.fh);
+                if (hi.fh2) li(hi.fh2);
+                if (hi.fc) li(hi.fc);
+            }
+            if (b.stats && b.stats.length) li("能力（秘めたるチカラ → 段階 → ちからため の順。1回ごとに小数を切り捨て、最低1）", b.stats.map(s => statLine(s[1], s[2], s[0])));
+            li("素のダメージ：" + b.f);
+            if (b.pow != 1) li("技の倍率 ×" + fmt(b.pow));
+            if (b.fixed) li("固定ダメージなので、ダメージの倍率と耐性はかからない");
+            else
+            {
+                const res = r.mul.res;
+                if (r.act.at.length) li("耐性値：" + (res.parts.length ? res.parts.join(" → ") + " → " : "") + res.r + "（−100～200 に収める。属性が複数なら一番低いもの）");
+                else li("耐性値：属性のない特技なので耐性は見ない");
+                let run = 1;
+                const subs = r.mul.parts.map(p => { run = Math.fround(run * p[1]); return p[0] + " ×" + fmt(p[1]) + " → ×" + fmt(run); });
+                li("ダメージの倍率 ×" + fmt(r.mul.k) + (subs.length ? "（上から順に掛ける）" : "（倍率なし）"), subs);
+            }
+            const t0 = r.tr[0], t1 = r.tr[1];
+            const mulText = (b.pow != 1 ? " × 技の倍率 " + fmt(b.pow) : "") + (b.fixed ? "" : " × 倍率 " + fmt(r.mul.k));
+            if (fmt(t0.base) == fmt(t1.base)) li("期待値 = " + fmt(t0.base) + mulText + " = " + fmt(t0.e));
+            else li("期待値 = " + fmt(t0.base) + "～" + fmt(t1.base) + mulText + " = " + fmt(t0.e) + "～" + fmt(t1.e));
+            if (b.d || b.u) li("ぶれ：期待値 × (1 − " + fmt(b.d) + ") ～ 期待値 × (1 + " + fmt(b.u) + ") = " + fmt(t0.lo) + "～" + fmt(t1.hi));
+            else if (t0.lo != t1.hi) li("範囲：" + fmt(t0.lo) + "～" + fmt(t1.hi) + " の一様");
+            if (r.split > 1) li("れんぞく：" + r.split + "発に分けて ÷" + r.split + " = " + fmt(t0.loS) + "～" + fmt(t1.hiS) + "。小数を切り捨て、1発ごとに −1～+2");
+            else li("小数を切り捨て：" + Math.trunc(t0.loS) + "～" + Math.trunc(t1.hiS));
+            if (r.add) li("メタルハンター：Lv " + data.a.lv + " × 0.25 を足す → 1発ごとに +" + Math.trunc(r.add));
+            if (r.metalCut) li("メタル斬り：1発ごとに +1");
+            li("上限：" + r.lim);
+            li("1回のダメージ " + (r.per[0] < 0 ? "回復 " + (-r.per[1]) + "～" + (-r.per[0]) : r.per[0] + "～" + r.per[1]) + (r.hits[1] > 1 ? "、" + (r.hits[0] == r.hits[1] ? r.hits[0] : r.hits[0] + "～" + r.hits[1]) + "回で合計 " + totalText(r) : ""));
+            return ol;
+        }
+
+        function renderResult(atk, def, names)
+        {
+            result.textContent = "";
+            if (!atk || !def) return;
+            const act = db.ac[data.act];
+            const n = damage(db, atk, def, data.act, false, data.round, data.target);
+            const c = damage(db, atk, def, data.act, true, data.round, data.target);
+            const hi = hitInfo(db, atk, def, data.act, data.round);
+            const critLabel = isSpell(act) ? "魔力の暴走" : "会心";
+            const h = el("h3", "dc-h");
+            h.appendChild(link(data.act, act.u));
+            h.appendChild(document.createTextNode("　" + atk.m.n + " → " + def.m.n));
+            result.appendChild(h);
+            const t = el("table", "dc-res");
+            const head = el("tr");
+            ["", "1回のダメージ", "合計", "平均"].forEach(x => head.appendChild(el("th", null, x)));
+            const th = el("thead");
+            th.appendChild(head);
+            t.appendChild(th);
+            const tb = el("tbody");
+            [["通常", n]].concat(canCrit(act) ? [[critLabel, c]] : []).forEach(x =>
+            {
+                const tr = el("tr");
+                tr.appendChild(el("th", null, x[0]));
+                tr.appendChild(el("td", null, rangeText(x[1])));
+                tr.appendChild(el("td", null, totalText(x[1])));
+                tr.appendChild(el("td", null, avgText(x[1])));
+                tb.appendChild(tr);
+            });
+            t.appendChild(tb);
+            const tw = el("div", "dc-res-wrap");
+            tw.appendChild(t);
+            result.appendChild(tw);
+            if (hi)
+            {
+                let s = "命中率 " + fmt(hi.hit) + "%";
+                if (hi.crit != null) s += "　" + hi.kind + "率 " + fmt(hi.crit) + "%" + (hi.fixed ? "（特技の確率）" : "");
+                result.appendChild(el("p", "dc-hit", s));
+            }
+            const det = el("div", "dc-detail");
+            det.appendChild(el("h4", "dc-h4", "計算の流れ（通常）"));
+            det.appendChild(flowList(n, hi, false));
+            if (canCrit(act))
+            {
+                const d2 = el("details", "dc-flow-crit");
+                d2.appendChild(el("summary", null, "計算の流れ（" + critLabel + "）"));
+                d2.appendChild(flowList(c, hi, true));
+                det.appendChild(d2);
+            }
+            result.appendChild(det);
+
+            const all = el("table", "dc-all");
+            const ah = el("tr");
+            ["特技", "種類", "通常", "会心・暴走"].forEach(x => ah.appendChild(el("th", null, x)));
+            const ath = el("thead");
+            ath.appendChild(ah);
+            all.appendChild(ath);
+            const atb = el("tbody");
+            names.forEach(nm =>
+            {
+                const a = db.ac[nm];
+                const r1 = damage(db, atk, def, nm, false, data.round, data.target);
+                const r2 = canCrit(a) ? damage(db, atk, def, nm, true, data.round, data.target) : null;
+                const tr = el("tr");
+                const td = el("td");
+                const btn = el("a", null, nm);
+                btn.href = "#dc";
+                btn.addEventListener("click", ev => { ev.preventDefault(); data.act = nm; save(); render(); });
+                td.appendChild(btn);
+                if (nm == data.act) tr.className = "dc-cur";
+                tr.appendChild(td);
+                tr.appendChild(el("td", null, a.ty + (a.at.length ? "・" + a.at.join("") : "")));
+                tr.appendChild(el("td", null, rangeText(r1)));
+                tr.appendChild(el("td", null, r2 ? rangeText(r2) : "-"));
+                atb.appendChild(tr);
+            });
+            all.appendChild(atb);
+            const aw = el("div", "dc-res-wrap");
+            aw.appendChild(el("h4", "dc-h4", "覚えている特技のダメージ"));
+            aw.appendChild(all);
+            result.appendChild(aw);
+            renderListBox(atk, act, critLabel);
+        }
+
+        function listSide(m)
+        {
+            const d = data.d;
+            const s = newSide(db, m);
+            s.size = d.size;
+            s.lv = d.lv;
+            s.pers = d.pers;
+            s.plus = d.plus;
+            s.anc = d.anc.slice();
+            s.skills = d.skills.slice();
+            s.acc = d.acc;
+            s.accLv = d.accLv;
+            s.accAb = d.accAb.slice();
+            s.st = Object.assign({}, d.st);
+            s.ail = d.ail.slice();
+            s.guard = d.guard;
+            return s;
+        }
+
+        function listTarget(m)
+        {
+            return unitOf(db, listSide(m));
+        }
+
+        const listBox = el("div", "dc-list");
+        let listQ = "";
+        let listCtx = null;
+
+        const compactMq = root.matchMedia ? root.matchMedia("(max-width: 700px)") : null;
+
+        function isCompact()
+        {
+            return !!(compactMq && compactMq.matches);
+        }
+
+        if (compactMq)
+        {
+            const onMq = () => { if (listCtx) renderListBox(listCtx.atk, listCtx.act, listCtx.critLabel); };
+            if (compactMq.addEventListener) compactMq.addEventListener("change", onMq);
+            else if (compactMq.addListener) compactMq.addListener(onMq);
+        }
+
+        function wrapRange(t)
+        {
+            return String(t).replace(/～/g, "～\u200b");
+        }
+
+        function kata(t)
+        {
+            return String(t || "").replace(/[\u3041-\u3096]/g, ch => String.fromCharCode(ch.charCodeAt(0) + 0x60));
+        }
+
+        function renderListBox(atk, act, critLabel)
+        {
+            listCtx = { atk, act, critLabel };
+            listBox.textContent = "";
+            result.appendChild(listBox);
+            listBox.appendChild(el("h4", "dc-h4", "全モンスターへのダメージ（" + data.act + "）"));
+            const row = el("div", "dc-row");
+            const q = el("input");
+            q.type = "search"; q.placeholder = "名前で絞り込み"; q.value = listQ; q.className = "dc-q";
+            q.addEventListener("input", () => { listQ = q.value; fillList(); });
+            row.appendChild(field("絞り込み", q, "dc-f-wide"));
+            if (data.pins.length)
+            {
+                const clr = el("button", "dc-btn dc-btn-s", "ピン留めをすべて外す");
+                clr.type = "button";
+                clr.addEventListener("click", () => { data.pins = []; save(); renderListBox(atk, act, critLabel); });
+                row.appendChild(clr);
+            }
+            listBox.appendChild(row);
+            const t = el("table", "dc-mlist");
+            const th = el("thead");
+            const hr = el("tr");
+            const hcell = (a, b, cls) =>
+            {
+                const c = el("th", cls);
+                if (a) { c.appendChild(el("span", "dc-th-s", a)); c.appendChild(el("br")); }
+                c.appendChild(document.createTextNode(b));
+                return c;
+            };
+            const h0 = el("th", null, "全モンスター");
+            h0.colSpan = 3;
+            hr.appendChild(h0);
+            listCtx.compact = isCompact();
+            if (listCtx.compact)
+            {
+                const sub = canCrit(act) ? "通常／" + (critLabel == "会心" ? "会心" : "暴走") : "通常";
+                ["1回目", "合計", "平均"].forEach(x => hr.appendChild(hcell(sub, x)));
+            }
+            else
+            {
+                hr.appendChild(hcell("通常", "1回目"));
+                hr.appendChild(hcell("通常", "合計"));
+                hr.appendChild(hcell("通常", "平均"));
+            }
+            if (canCrit(act) && !listCtx.compact)
+            {
+                hr.appendChild(hcell(critLabel, "1回目", "dc-th-c"));
+                hr.appendChild(hcell(critLabel, "合計", "dc-th-c"));
+                hr.appendChild(hcell(critLabel, "平均", "dc-th-c"));
+            }
+            th.appendChild(hr);
+            t.appendChild(th);
+            const tb = el("tbody");
+            t.appendChild(tb);
+            listBox.appendChild(t);
+            listCtx.tb = tb;
+            fillList();
+        }
+
+        function fillList()
+        {
+            if (!listCtx) return;
+            const { atk, act, tb } = listCtx;
+            tb.textContent = "";
+            const key = kata(listQ.trim());
+            const crit = canCrit(act);
+            const hit = m => !key || kata(m.n).indexOf(key) >= 0 || kata(m.k).indexOf(key) >= 0;
+            const calc = m =>
+            {
+                const def = listTarget(m);
+                const r1 = damage(db, atk, def, data.act, false, data.round, data.target);
+                const r2 = crit ? damage(db, atk, def, data.act, true, data.round, data.target) : null;
+                const a = avgTotal(r1);
+                return { m, def, r1, r2, sortKey: a == null ? -Infinity : a };
+            };
+            const pinned = data.pins.map(id => db.byId[id]).filter(m => m && hit(m)).map(calc);
+            const rest = db.mons.filter(m => data.pins.indexOf(m.i) < 0 && hit(m)).map(calc);
+            rest.sort((x, y) => y.sortKey - x.sortKey);
+            const show = pinned.concat(rest);
+            show.forEach(row =>
+            {
+                const { m, def, r1, r2 } = row;
+                const on = data.pins.indexOf(m.i) >= 0;
+                const tr = el("tr", on ? "dc-pinned" : null);
+                const tdp = el("td", "dc-pin-td");
+                const pb = el("button", "dc-pin" + (on ? " dc-pin-on" : ""), on ? "★" : "☆");
+                pb.type = "button";
+                pb.title = on ? "ピン留めを外す" : "ピン留めする";
+                pb.addEventListener("click", () =>
+                {
+                    data.pins = on ? data.pins.filter(x => x != m.i) : data.pins.concat([m.i]);
+                    save();
+                    renderListBox(listCtx.atk, listCtx.act, listCtx.critLabel);
+                });
+                tdp.appendChild(pb);
+                tr.appendChild(tdp);
+                const tdi = el("td", "dc-icon-td");
+                if (m.ic) tdi.innerHTML = m.ic;
+                tr.appendChild(tdi);
+                const tdn = el("td", "dc-name-td");
+                const nb = el("a", null, m.n);
+                nb.href = "#dc";
+                nb.title = "受ける側に入れる";
+                nb.addEventListener("click", ev =>
+                {
+                    ev.preventDefault();
+                    data.d = listSide(m);
+                    save();
+                    render();
+                    const host = document.getElementById("dc");
+                    if (host && host.scrollIntoView) host.scrollIntoView({ behavior: "smooth" });
+                });
+                tdn.appendChild(nb);
+                if (def.p.size == "L") tdn.appendChild(el("span", "dc-size-l", "L"));
+                tr.appendChild(tdn);
+                const fns = [r => r ? perText(r) : "-", r => totalText(r) || "-", r => avgText(r)];
+                if (listCtx.compact)
+                {
+                    fns.forEach(fn =>
+                    {
+                        const td = el("td", "dc-td-2");
+                        td.appendChild(el("span", "dc-v-n", wrapRange(fn(r1))));
+                        if (crit) td.appendChild(el("span", "dc-v-c", wrapRange(fn(r2))));
+                        tr.appendChild(td);
+                    });
+                }
+                else [r1].concat(crit ? [r2] : []).forEach((r, i) =>
+                {
+                    const cls = i ? "dc-td-c" : null;
+                    fns.forEach(fn => tr.appendChild(el("td", cls, fn(r))));
+                });
+                tb.appendChild(tr);
+            });
+            if (!show.length)
+            {
+                const tr = el("tr");
+                const td = el("td", null, "見つかりません");
+                td.colSpan = listCtx.compact || !crit ? 6 : 9;
+                tr.appendChild(td);
+                tb.appendChild(tr);
+            }
+        }
+
+        function render()
+        {
+            sides.textContent = "";
+            sides.appendChild(sidePanel("a", "攻撃する側"));
+            sides.appendChild(sidePanel("d", "受ける側"));
+            const atk = unitOf(db, data.a);
+            const def = unitOf(db, data.d);
+            const names = renderBattle(atk, def);
+            renderResult(atk, def, names);
+        }
+
+        render();
+    }
+
+    function dataUrl(host)
+    {
+        if (host.dataset.json) return host.dataset.json;
+        if (!SCRIPT_SRC) return "";
+        const m = SCRIPT_SRC.match(/^([^?#]*\/)[^\/?#]*(\?[^#]*)?/);
+        if (!m) return "";
+        const ver = host.dataset.ver;
+        return m[1] + DATA_FILE + (ver ? "?v=" + encodeURIComponent(ver) : (m[2] || ""));
+    }
+
+    function init()
+    {
+        const host = document.getElementById("dc");
+        if (!host || host.dataset.ready) return;
+        host.dataset.ready = "1";
+        const url = dataUrl(host);
+        if (!url || typeof fetch != "function") return;
+        host.textContent = "読み込み中…";
+        fetch(url, { cache: "no-cache" }).then(r => r.ok ? r.json() : null).catch(() => null).then(d =>
+        {
+            if (!d) { host.textContent = "データを読み込めませんでした。"; return; }
+            initTool(host, d);
+        });
+    }
+
+    const api = { makeDb, newSide, cleanSide, fromParty, calcStat, finalStat, activeAbilities, learnedActions, unitOf, battleStat, resistance, multiplier, baseDamage, damage, hitInfo, partyMembers, load, KEY, PARTY_KEY };
+    if (typeof module != "undefined" && module.exports) module.exports = api;
+    else
+    {
+        root.DQM4DamageCalc = api;
+        if (document.readyState == "loading") document.addEventListener("DOMContentLoaded", init);
+        else init();
+    }
+})(typeof window != "undefined" ? window : this);
