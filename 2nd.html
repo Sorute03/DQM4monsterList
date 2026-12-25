@@ -602,27 +602,27 @@
                   <option value="level">Lv依存</option>
                 </select>
               </div>
-              <div><label for="ec-tokugi-wis-min" class="block text-[11px] font-semibold text-slate-600 mb-0.5">WIS下限</label><input id="ec-tokugi-wis-min" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
-              <div><label for="ec-tokugi-wis-max" class="block text-[11px] font-semibold text-slate-600 mb-0.5">WIS上限</label><input id="ec-tokugi-wis-max" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-wis-min" class="block text-[11px] font-semibold text-slate-600 mb-0.5">賢さ下限</label><input id="ec-tokugi-wis-min" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-wis-max" class="block text-[11px] font-semibold text-slate-600 mb-0.5">賢さ上限</label><input id="ec-tokugi-wis-max" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
             </div>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div><label for="ec-tokugi-base-min" class="block text-[11px] font-semibold text-slate-600 mb-0.5">基本Min</label><input id="ec-tokugi-base-min" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
-              <div><label for="ec-tokugi-base-max" class="block text-[11px] font-semibold text-slate-600 mb-0.5">基本Max</label><input id="ec-tokugi-base-max" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-base-min" class="block text-[11px] font-semibold text-slate-600 mb-0.5">基本ダメージ下限</label><input id="ec-tokugi-base-min" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-base-max" class="block text-[11px] font-semibold text-slate-600 mb-0.5">基本ダメージ上限</label><input id="ec-tokugi-base-max" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
               <div><label for="ec-tokugi-hits" class="block text-[11px] font-semibold text-slate-600 mb-0.5">ヒット数</label><input id="ec-tokugi-hits" type="number" min="1" value="1" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
-              <div><label for="ec-tokugi-cap" class="block text-[11px] font-semibold text-slate-600 mb-0.5">1ヒット上限</label><input id="ec-tokugi-cap" type="number" min="1" value="99999" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-cap" class="block text-[11px] font-semibold text-slate-600 mb-0.5">1発あたりのダメージ上限</label><input id="ec-tokugi-cap" type="number" min="1" value="99999" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div><label for="ec-tokugi-phys-formula" class="block text-[11px] font-semibold text-slate-600 mb-0.5">物理基本式（任意）</label><input id="ec-tokugi-phys-formula" type="text" placeholder="例: atk / 2 - def / 4" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
-              <div><label for="ec-tokugi-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-tokugi-testimony" type="text" placeholder="例: WIS50以下15, 499以上115, ±5%" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-phys-formula" class="block text-[11px] font-semibold text-slate-600 mb-0.5">物理ダメージ式（任意）</label><input id="ec-tokugi-phys-formula" type="text" placeholder="例: 攻撃 / 2 - 守備 / 4 または atk / 2 - def / 4" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-tokugi-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-tokugi-testimony" type="text" placeholder="例: 賢さ50以下で15、499以上で115、±5%" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
             </div>
           </div>
 
           <div id="ec-trait-formula-fields" class="hidden space-y-2 bg-emerald-50/50 p-3.5 rounded-xl border border-emerald-200">
             <div class="font-bold text-slate-800">特性の計算補正・証言設定</div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div><label for="ec-trait-dmg-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">与ダメ倍率</label><input id="ec-trait-dmg-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
-              <div><label for="ec-trait-def-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">被ダメ倍率</label><input id="ec-trait-def-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
-              <div><label for="ec-trait-res-mod" class="block text-[11px] font-semibold text-slate-600 mb-0.5">耐性補正</label><input id="ec-trait-res-mod" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-trait-dmg-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">与えるダメージ倍率</label><input id="ec-trait-dmg-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-trait-def-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">受けるダメージ倍率</label><input id="ec-trait-def-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-trait-res-mod" class="block text-[11px] font-semibold text-slate-600 mb-0.5">属性耐性補正（%）</label><input id="ec-trait-res-mod" type="number" value="0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
             </div>
             <div><label for="ec-trait-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-trait-testimony" type="text" placeholder="例: コツ1.15倍 / メタルボディ1/3" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
           </div>
@@ -630,7 +630,7 @@
           <div id="ec-skill-formula-fields" class="hidden space-y-2 bg-indigo-50/50 p-3.5 rounded-xl border border-indigo-200">
             <div class="font-bold text-slate-800">スキルの計算補正・証言設定</div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div><label for="ec-skill-dmg-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">スキル威力倍率</label><input id="ec-skill-dmg-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label for="ec-skill-dmg-mult" class="block text-[11px] font-semibold text-slate-600 mb-0.5">スキルの威力倍率</label><input id="ec-skill-dmg-mult" type="number" step="0.05" value="1.0" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
               <div><label for="ec-skill-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-skill-testimony" type="text" placeholder="例: 習得特技の補正メモ" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
             </div>
           </div>
@@ -1515,17 +1515,17 @@
       critAtkMult: 1.0,
       multiJitter: '-1,2',
       capDefault: 99999,
-      testimonyNotes: '物理基本: atk/2 - def/4 (±1/16) / 呪文: WIS下限〜上限の線形補間 (±5%) / バイキルト: +2段階(1.5x) / スカラ: +2段階(1.8x+16) / フバーハ: 1段階0.5x, 2段階0.25x',
+      testimonyNotes: '物理基本: atk/2 - def/4 (±1/16) / 呪文: 賢さ下限〜上限の線形補間 (±5%) / バイキルト: +2段階(1.5x) / スカラ: +2段階(1.8x+16) / フバーハ: 1段階0.5x, 2段階0.25x',
       moves: {
-        'メラ': { type: 'spell', elem: 'fire', mp: 2, wisMin: 50, wisMax: 499, baseMin: 15, baseMax: 115, mult: 1.0, hits: 1, cap: 99999, note: 'WIS50以下15, 499以上115, ±5%' },
+        'メラ': { type: 'spell', elem: 'fire', mp: 2, wisMin: 50, wisMax: 499, baseMin: 15, baseMax: 115, mult: 1.0, hits: 1, cap: 99999, note: '賢さ50以下で15、499以上で115、±5%' },
         'メラミ': { type: 'spell', elem: 'fire', mp: 5, wisMin: 100, wisMax: 699, baseMin: 90, baseMax: 220, mult: 1.0, hits: 1, cap: 99999, note: '火1体 90〜220' },
         'メラゾーマ': { type: 'spell', elem: 'fire', mp: 12, wisMin: 250, wisMax: 999, baseMin: 180, baseMax: 380, mult: 1.0, hits: 1, cap: 99999, note: '火1体 180〜380' },
         'メラガイアー': { type: 'spell', elem: 'fire', mp: 32, wisMin: 500, wisMax: 3999, baseMin: 340, baseMax: 990, mult: 1.0, hits: 1, cap: 99999, note: '火1体 340〜990' },
         'ヒャド': { type: 'spell', elem: 'ice', mp: 3, wisMin: 50, wisMax: 499, baseMin: 25, baseMax: 125, mult: 1.0, hits: 1, cap: 99999, note: '氷結1体 25〜125' },
         'マヒャデドス': { type: 'spell', elem: 'ice', mp: 58, wisMin: 500, wisMax: 3999, baseMin: 290, baseMax: 770, mult: 1.0, hits: 1, cap: 99999, note: '氷結全体 290〜770' },
         'イオグランデ': { type: 'spell', elem: 'exp', mp: 60, wisMin: 500, wisMax: 3999, baseMin: 300, baseMax: 790, mult: 1.0, hits: 1, cap: 99999, note: '爆発全体 300〜790' },
-        'はやぶさ斬り': { type: 'phys', elem: 'slash', mp: 0, wisMin: 0, wisMax: 0, baseMin: 0, baseMax: 0, mult: 0.75, hits: 2, cap: 500, note: '0.75倍×2回 (1ヒット上限500)' },
-        'ばくれつけん': { type: 'phys', elem: 'slash', mp: 0, wisMin: 0, wisMax: 0, baseMin: 0, baseMax: 0, mult: 0.375, hits: 4, cap: 250, note: '0.375倍×4回 (1ヒット上限250)' },
+        'はやぶさ斬り': { type: 'phys', elem: 'slash', mp: 0, wisMin: 0, wisMax: 0, baseMin: 0, baseMax: 0, mult: 0.75, hits: 2, cap: 500, note: '0.75倍×2回 (1発あたりのダメージ上限500)' },
+        'ばくれつけん': { type: 'phys', elem: 'slash', mp: 0, wisMin: 0, wisMax: 0, baseMin: 0, baseMax: 0, mult: 0.375, hits: 4, cap: 250, note: '0.375倍×4回 (1発あたりのダメージ上限250)' },
         'ギガブレイク': { type: 'level', elem: 'light', mp: 0, wisMin: 0, wisMax: 0, baseMin: 160, baseMax: 200, mult: 1.0, hits: 1, cap: 99999, note: 'Lv+160〜200 (Lv50で210〜250)' },
         '火の息': { type: 'breath', elem: 'fire', mp: 3, wisMin: 0, wisMax: 0, baseMin: 8, baseMax: 18, mult: 1.0, hits: 1, cap: 99999, note: '全体 8〜18' },
         '煉獄火炎': { type: 'breath', elem: 'fire', mp: 64, wisMin: 0, wisMax: 0, baseMin: 220, baseMax: 260, mult: 1.0, hits: 1, cap: 99999, note: '全体 220〜260 (休み20%)' }
@@ -1674,8 +1674,15 @@
 
     function evalPhysFormula(atk, def, lv, wis) {
       try {
-        const fn = new Function('atk', 'def', 'lv', 'wis', `return (${damageRulesState.physFormula || 'atk / 2 - def / 4'});`);
-        const v = Number(fn(atk, def, lv, wis));
+        const expr = (damageRulesState.physFormula || 'atk / 2 - def / 4')
+          .replace(/攻撃/g, 'atk')
+          .replace(/守備/g, 'def')
+          .replace(/賢さ/g, 'wis')
+          .replace(/素早さ/g, 'agi')
+          .replace(/レベル/g, 'lv');
+        const agi = (attacker.stats?.agi || 0);
+        const fn = new Function('atk', 'def', 'lv', 'wis', 'agi', `return (${expr});`);
+        const v = Number(fn(atk, def, lv, wis, agi));
         return Number.isFinite(v) ? Math.max(0, v) : Math.max(0, atk / 2 - def / 4);
       } catch {
         return Math.max(0, atk / 2 - def / 4);
