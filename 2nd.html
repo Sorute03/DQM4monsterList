@@ -531,6 +531,10 @@
 
   <script>
     const STORAGE_KEY = 'dqm_tool_crud_state_v1';
+    const IDB_DB_NAME = 'dqm_tool_db_v1';
+    const IDB_STORE_NAME = 'state_store';
+    const IDB_RECORD_KEY = 'crud_state';
+    let idbInstance = null;
     const RESIST_LABELS = { fire: '炎・メラ', ice: '氷・ヒャド', exp: '爆発・イオ', dark: '闇・ドルマ', light: '光・デイン', slash: '斬撃', breath: 'ブレス' };
 
     const MOVE_DATABASE = {
@@ -595,38 +599,103 @@
       box._timer = setTimeout(() => box.classList.add('hidden'), 2600);
     }
 
+    function openCrudIndexedDB() {
+      if (idbInstance) return Promise.resolve(idbInstance);
+      if (typeof indexedDB === 'undefined') return Promise.reject(new Error('IndexedDB unsupported'));
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE_NAME)) {
+            db.createObjectStore(IDB_STORE_NAME);
+          }
+        };
+        req.onsuccess = () => {
+          idbInstance = req.result;
+          resolve(idbInstance);
+        };
+        req.onerror = () => reject(req.error || new Error('IndexedDB open failed'));
+      });
+    }
+
+    function idbGetState() {
+      return openCrudIndexedDB().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE_NAME, 'readonly');
+        const store = tx.objectStore(IDB_STORE_NAME);
+        const req = store.get(IDB_RECORD_KEY);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => reject(req.error || new Error('IndexedDB get failed'));
+      }));
+    }
+
+    function idbPutState(payload) {
+      return openCrudIndexedDB().then(db => new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(IDB_STORE_NAME);
+        const req = store.put(payload, IDB_RECORD_KEY);
+        req.onsuccess = () => resolve(true);
+        req.onerror = () => reject(req.error || new Error('IndexedDB put failed'));
+      }));
+    }
+
+    function applyLoadedStateData(data) {
+      CATALOG_MONSTERS = Array.isArray(data.monsters) && data.monsters.length ? data.monsters : structuredClone(DEFAULT_MONSTERS);
+      TRAITS_LIST = Array.isArray(data.traits) ? data.traits : structuredClone(DEFAULT_TRAITS);
+      TOKUGI_LIST = Array.isArray(data.tokugis) ? data.tokugis : structuredClone(DEFAULT_TOKUGIS);
+      SKILL_TREES = Array.isArray(data.skills) ? data.skills : structuredClone(DEFAULT_SKILLS);
+      ACCESSORIES = Array.isArray(data.accessories) ? data.accessories : structuredClone(DEFAULT_ACCESSORIES);
+      syncMoveDatabaseFromTokugis();
+      updateHeaderSummary();
+    }
+
     function saveCrudState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          monsters: CATALOG_MONSTERS,
-          traits: TRAITS_LIST,
-          tokugis: TOKUGI_LIST,
-          skills: SKILL_TREES,
-          accessories: ACCESSORIES
-        }));
-      } catch (e) {
-        console.warn('localStorage save failed:', e);
-      }
+      const payload = {
+        monsters: CATALOG_MONSTERS,
+        traits: TRAITS_LIST,
+        tokugis: TOKUGI_LIST,
+        skills: SKILL_TREES,
+        accessories: ACCESSORIES,
+        updatedAt: Date.now()
+      };
+      idbPutState(payload).catch(err => {
+        console.warn('IndexedDB save failed:', err);
+      });
       syncMoveDatabaseFromTokugis();
       updateHeaderSummary();
     }
 
     function loadCrudState() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) throw new Error('no state');
-        const data = JSON.parse(raw);
-        CATALOG_MONSTERS = Array.isArray(data.monsters) && data.monsters.length ? data.monsters : structuredClone(DEFAULT_MONSTERS);
-        TRAITS_LIST = Array.isArray(data.traits) ? data.traits : structuredClone(DEFAULT_TRAITS);
-        TOKUGI_LIST = Array.isArray(data.tokugis) ? data.tokugis : structuredClone(DEFAULT_TOKUGIS);
-        SKILL_TREES = Array.isArray(data.skills) ? data.skills : structuredClone(DEFAULT_SKILLS);
-        ACCESSORIES = Array.isArray(data.accessories) ? data.accessories : structuredClone(DEFAULT_ACCESSORIES);
-      } catch {
+      idbGetState().then(data => {
+        if (data && typeof data === 'object') {
+          applyLoadedStateData(data);
+          renderAll();
+          return;
+        }
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const legacyData = JSON.parse(raw);
+            applyLoadedStateData(legacyData);
+            idbPutState({ ...legacyData, updatedAt: Date.now() }).catch(() => {});
+            renderAll();
+            return;
+          }
+        } catch (e) {
+          console.warn('localStorage migration failed:', e);
+        }
         resetCrudToDefault(true);
-        return;
-      }
-      syncMoveDatabaseFromTokugis();
-      updateHeaderSummary();
+      }).catch(err => {
+        console.warn('IndexedDB load failed:', err);
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            applyLoadedStateData(JSON.parse(raw));
+            renderAll();
+            return;
+          }
+        } catch {}
+        resetCrudToDefault(true);
+      });
     }
 
     function resetCrudToDefault(silent = false) {
@@ -657,7 +726,7 @@
     function updateHeaderSummary() {
       const el = document.getElementById('header-data-summary');
       if (!el) return;
-      el.textContent = `モンスター ${CATALOG_MONSTERS.length}件 / スキル ${SKILL_TREES.length}件 / 特性 ${TRAITS_LIST.length}件 / 特技 ${TOKUGI_LIST.length}件 / アクセサリ ${ACCESSORIES.length}件`;
+      el.textContent = `[IndexedDB] モンスター ${CATALOG_MONSTERS.length}件 / スキル ${SKILL_TREES.length}件 / 特性 ${TRAITS_LIST.length}件 / 特技 ${TOKUGI_LIST.length}件 / アクセサリ ${ACCESSORIES.length}件`;
     }
 
     function switchMainTab(tabId) {
