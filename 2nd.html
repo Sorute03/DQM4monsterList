@@ -527,7 +527,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label for="ec-tokugi-kind" class="block font-semibold text-slate-700 mb-1">種類</label>
-                <select id="ec-tokugi-kind" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
+                <select id="ec-tokugi-kind" onchange="onTokugiKindOrModeChange('kind')" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white">
                   <option value="攻撃">攻撃</option><option value="呪文">呪文</option><option value="ブレス">ブレス</option><option value="体技">体技</option><option value="回復">回復</option><option value="補助">補助</option>
                 </select>
               </div>
@@ -595,7 +595,7 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div>
                 <label for="ec-tokugi-calc-mode" class="block text-[11px] font-semibold text-slate-600 mb-0.5">計算方式</label>
-                <select id="ec-tokugi-calc-mode" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                <select id="ec-tokugi-calc-mode" onchange="onTokugiKindOrModeChange('mode')" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
                   <option value="phys">物理（式/倍率/多段）</option>
                   <option value="spell">呪文（WIS線形補間）</option>
                   <option value="breath">ブレス（範囲乱数）</option>
@@ -612,7 +612,7 @@
               <div><label for="ec-tokugi-cap" class="block text-[11px] font-semibold text-slate-600 mb-0.5">1発あたりのダメージ上限</label><input id="ec-tokugi-cap" type="number" min="1" value="99999" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <div><label for="ec-tokugi-phys-formula" class="block text-[11px] font-semibold text-slate-600 mb-0.5">物理ダメージ式（任意）</label><input id="ec-tokugi-phys-formula" type="text" placeholder="例: 攻撃 / 2 - 守備 / 4 または atk / 2 - def / 4" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
+              <div><label id="ec-tokugi-formula-label" for="ec-tokugi-phys-formula" class="block text-[11px] font-semibold text-slate-600 mb-0.5">ダメージ式（種類に応じて自動切替）</label><input id="ec-tokugi-phys-formula" type="text" placeholder="例: 攻撃 / 2 - 守備 / 4 または atk / 2 - def / 4" class="w-full px-2 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white" /></div>
               <div><label for="ec-tokugi-testimony" class="block text-[11px] font-semibold text-slate-600 mb-0.5">証言・検証メモ</label><input id="ec-tokugi-testimony" type="text" placeholder="例: 賢さ50以下で15、499以上で115、±5%" class="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-lg bg-white" /></div>
             </div>
           </div>
@@ -1100,6 +1100,56 @@
       box.textContent = `${tk.name} — 種類: ${tk.kind} / 属性: ${RESIST_LABELS[tk.element] || tk.element} / 消費MP: ${tk.mp ?? 0} / 影響: ${tk.scaling || 'なし'} / 対象: ${tk.target || '-'} / ${tk.desc || ''}`;
     }
 
+    const FORMULA_BY_KIND = {
+      '攻撃': '攻撃 / 2 - 守備 / 4',
+      '呪文': '基本ダメージ = 最小基本ダメージ ＋ かしこさの区間内の割合 ×（最大基本ダメージ − 最小基本ダメージ）',
+      'ブレス': '基本ダメージ下限〜上限 * フバーハ * (1 - 耐性/100)',
+      '体技': 'レベル + 基本ダメージ下限〜上限',
+      '回復': '基本回復 = 最小基本回復 ＋ かしこさの区間内の割合 ×（最大基本回復 − 最小基本回復）',
+      '補助': '0'
+    };
+
+    const FORMULA_BY_MODE = {
+      'phys': '攻撃 / 2 - 守備 / 4',
+      'spell': '基本ダメージ = 最小基本ダメージ ＋ かしこさの区間内の割合 ×（最大基本ダメージ − 最小基本ダメージ）',
+      'breath': '基本ダメージ下限〜上限 * フバーハ * (1 - 耐性/100)',
+      'level': 'レベル + 基本ダメージ下限〜上限'
+    };
+
+    let ecFormulaManuallyEdited = false;
+
+    function applyAutoTokugiFormula(source = 'kind', force = false) {
+      const kindEl = document.getElementById('ec-tokugi-kind');
+      const modeEl = document.getElementById('ec-tokugi-calc-mode');
+      const formulaEl = document.getElementById('ec-tokugi-phys-formula');
+      const labelEl = document.getElementById('ec-tokugi-formula-label');
+      if (!kindEl || !modeEl || !formulaEl) return;
+
+      const kindVal = kindEl.value;
+      if (source === 'kind' && !force) {
+        if (kindVal === '呪文') modeEl.value = 'spell';
+        else if (kindVal === 'ブレス') modeEl.value = 'breath';
+        else if (kindVal === '体技') modeEl.value = 'level';
+        else if (kindVal === '攻撃') modeEl.value = 'phys';
+      }
+
+      const modeVal = modeEl.value;
+      const autoFormula = FORMULA_BY_MODE[modeVal] || FORMULA_BY_KIND[kindVal] || (damageRulesState.physFormula || '攻撃 / 2 - 守備 / 4');
+
+      if (labelEl) {
+        labelEl.textContent = `ダメージ式（${kindVal} / ${modeVal === 'phys' ? '物理' : modeVal === 'spell' ? '呪文' : modeVal === 'breath' ? 'ブレス' : 'Lv依存'}自動連動）`;
+      }
+
+      if (force || !ecFormulaManuallyEdited || !formulaEl.value.trim()) {
+        formulaEl.value = autoFormula;
+        ecFormulaManuallyEdited = false;
+      }
+    }
+
+    function onTokugiKindOrModeChange(source) {
+      applyAutoTokugiFormula(source, true);
+    }
+
     function openEntryModal(kind, editId = null) {
       populateTokugiFilterSelects();
       document.getElementById('ec-kind').value = kind;
@@ -1132,7 +1182,13 @@
       document.getElementById('ec-tokugi-base-max').value = '0';
       document.getElementById('ec-tokugi-hits').value = '1';
       document.getElementById('ec-tokugi-cap').value = '99999';
-      document.getElementById('ec-tokugi-phys-formula').value = damageRulesState.physFormula || 'atk / 2 - def / 4';
+      const fEl = document.getElementById('ec-tokugi-phys-formula');
+      if (fEl && !fEl._autoBound) {
+        fEl.addEventListener('input', () => { ecFormulaManuallyEdited = true; });
+        fEl._autoBound = true;
+      }
+      ecFormulaManuallyEdited = false;
+      fEl.value = damageRulesState.physFormula || '攻撃 / 2 - 守備 / 4';
       document.getElementById('ec-tokugi-testimony').value = '';
       document.getElementById('ec-trait-dmg-mult').value = '1.0';
       document.getElementById('ec-trait-def-mult').value = '1.0';
@@ -1156,7 +1212,13 @@
             document.getElementById('ec-tokugi-base-max').value = String(item.baseMax ?? rule.baseMax ?? 0);
             document.getElementById('ec-tokugi-hits').value = String(item.hits ?? rule.hits ?? 1);
             document.getElementById('ec-tokugi-cap').value = String(item.cap ?? rule.cap ?? 99999);
-            document.getElementById('ec-tokugi-phys-formula').value = item.physFormula || damageRulesState.physFormula || 'atk / 2 - def / 4';
+            const fEl = document.getElementById('ec-tokugi-phys-formula');
+            if (item.physFormula) {
+              fEl.value = item.physFormula;
+              ecFormulaManuallyEdited = true;
+            } else {
+              applyAutoTokugiFormula('kind', true);
+            }
             document.getElementById('ec-tokugi-testimony').value = item.testimony || rule.note || '';
             document.getElementById('ec-trait-dmg-mult').value = String(item.dmgMult ?? 1.0);
             document.getElementById('ec-trait-def-mult').value = String(item.defMult ?? 1.0);
@@ -1195,6 +1257,11 @@
             });
           }
         }
+      }
+      if (kind === 'tokugi' && !editId) {
+        applyAutoTokugiFormula('kind', true);
+      } else if (kind === 'tokugi') {
+        applyAutoTokugiFormula('mode', false);
       }
       refreshEcSkillLineupPreview();
       document.getElementById('entry-crud-dialog').showModal();
