@@ -397,6 +397,82 @@
         </div>
       </div>
 
+      <!-- 計算式・呪文/斬撃/ブレス/レベル依存 証言・テーブル編集パネル -->
+      <details class="bg-white border border-[#cbd5e1] rounded-lg overflow-hidden shadow-xs">
+        <summary class="px-4 py-2.5 bg-[#f8fafc] cursor-pointer text-xs font-bold text-[#0f172a] flex items-center justify-between">
+          <span>計算式・呪文テーブル・証言メモの編集（物理 / 呪文 / ブレス・体技 / レベル依存 / 乱数・上限）</span>
+          <span class="text-[11px] font-normal text-[#1d4ed8]">クリックで開閉</span>
+        </summary>
+        <div class="p-4 space-y-4 text-xs border-t border-[#cbd5e1]">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label class="space-y-1">
+              <span class="block font-semibold text-[#334155]">物理基本式（atk, def使用可）</span>
+              <input id="dmg-formula-phys" type="text" value="atk / 2 - def / 4" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="block font-semibold text-[#334155]">物理乱数幅（例: 0.0625 = ±1/16）</span>
+              <input id="dmg-jitter-phys" type="number" step="0.005" min="0" max="0.5" value="0.0625" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="block font-semibold text-[#334155]">呪文乱数幅（例: 0.05 = ±5%）</span>
+              <input id="dmg-jitter-spell" type="number" step="0.005" min="0" max="0.5" value="0.05" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
+            </label>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <label class="space-y-1">
+              <span class="block font-semibold text-[#334155]">会心時 守備無視倍率（例: 1.0 = 攻撃力そのまま）</span>
+              <input id="dmg-crit-atk-mult" type="number" step="0.05" min="0" value="1.0" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="block font-semibold text-[#334155]">多段ヒット補正範囲（min,max）</span>
+              <input id="dmg-multi-jitter" type="text" value="-1,2" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
+            </label>
+            <label class="space-y-1">
+              <span class="block font-semibold text-[#334155]">デフォルト1ヒット上限</span>
+              <input id="dmg-cap-default" type="number" min="1" value="99999" onchange="onDamageFormulaConfigChange()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded font-mono bg-white" />
+            </label>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-[#0f172a]">技・呪文テーブル編集（下限〜上限 / 基本ダメ範囲 / 倍率 / ヒット数 / 上限 / 証言メモ）</span>
+              <div class="flex gap-2">
+                <button type="button" onclick="addDamageMoveRow()" class="px-2.5 py-1 rounded bg-[#1d4ed8] text-white font-semibold hover:bg-[#1e40af]">＋ 技を追加</button>
+                <button type="button" onclick="resetDamageRulesToDefault()" class="px-2.5 py-1 rounded border border-[#cbd5e1] bg-white text-[#334155] hover:bg-[#f8fafc]">初期表に戻す</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto border border-[#cbd5e1] rounded">
+              <table class="w-full text-left border-collapse text-[11px]">
+                <thead>
+                  <tr class="bg-[#f1f5f9] border-b border-[#cbd5e1]">
+                    <th class="py-1.5 px-2">技名</th>
+                    <th class="py-1.5 px-1.5">種別</th>
+                    <th class="py-1.5 px-1.5">属性</th>
+                    <th class="py-1.5 px-1.5">MP</th>
+                    <th class="py-1.5 px-1.5">WIS下限</th>
+                    <th class="py-1.5 px-1.5">WIS上限</th>
+                    <th class="py-1.5 px-1.5">基本Min</th>
+                    <th class="py-1.5 px-1.5">基本Max</th>
+                    <th class="py-1.5 px-1.5">倍率</th>
+                    <th class="py-1.5 px-1.5">Hits</th>
+                    <th class="py-1.5 px-1.5">上限</th>
+                    <th class="py-1.5 px-2">証言・計算メモ</th>
+                    <th class="py-1.5 px-1.5">削除</th>
+                  </tr>
+                </thead>
+                <tbody id="dmg-move-rules-tbody" class="divide-y divide-[#e2e8f0]"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="space-y-1">
+            <label for="dmg-testimony-notes" class="block font-semibold text-[#334155]">検証・証言メモ（バイキルト / スカラ / フバーハ / 超キラー / 暴走など）</label>
+            <textarea id="dmg-testimony-notes" rows="3" onchange="onDamageFormulaConfigChange()" class="w-full p-2.5 border border-[#94a3b8] rounded bg-white font-mono text-[11px]"></textarea>
+          </div>
+        </div>
+      </details>
+
       <!-- ダメージ範囲・確定数・計算内訳 -->
       <div id="dmg-calc-result" class="bg-white border border-[#cbd5e1] rounded-lg p-4 space-y-3 shadow-xs"></div>
 
@@ -1397,31 +1473,234 @@
         el.innerHTML = opts;
         if (cur && CATALOG_MONSTERS.some(m => m.id === cur)) el.value = cur;
       });
+      syncDamageMoveSelect();
+    }
+
+    const DAMAGE_RULES_KEY = 'dqm_tool_damage_rules_v1';
+    const DEFAULT_DAMAGE_RULES = {
+      physFormula: 'atk / 2 - def / 4',
+      physJitter: 0.0625,
+      spellJitter: 0.05,
+      critAtkMult: 1.0,
+      multiJitter: '-1,2',
+      capDefault: 99999,
+      testimonyNotes: '物理基本: atk/2 - def/4 (±1/16) / 呪文: WIS下限〜上限の線形補間 (±5%) / バイキルト: +2段階(1.5x) / スカラ: +2段階(1.8x+16) / フバーハ: 1段階0.5x, 2段階0.25x',
+      moves: {
+        'メラ': { type: 'spell', elem: 'fire', mp: 2, wisMin: 50, wisMax: 499, baseMin: 15, baseMax: 115, mult: 1.0, hits: 1, cap: 99999, note: 'WIS50以下15, 499以上115, ±5%' },
+        'メラミ': { type: 'spell', elem: 'fire', mp: 5, wisMin: 100, wisMax: 699, baseMin: 90, baseMax: 220, mult: 1.0, hits: 1, cap: 99999, note: '火1体 90〜220' },
+        'メラゾーマ': { type: 'spell', elem: 'fire', mp: 12, wisMin: 250, wisMax: 999, baseMin: 180, baseMax: 380, mult: 1.0, hits: 1, cap: 99999, note: '火1体 180〜380' },
+        'メラガイアー': { type: 'spell', elem: 'fire', mp: 32, wisMin: 500, wisMax: 3999, baseMin: 340, baseMax: 990, mult: 1.0, hits: 1, cap: 99999, note: '火1体 340〜990' },
+        'ヒャド': { type: 'spell', elem: 'ice', mp: 3, wisMin: 50, wisMax: 499, baseMin: 25, baseMax: 125, mult: 1.0, hits: 1, cap: 99999, note: '氷結1体 25〜125' },
+        'マヒャデドス': { type: 'spell', elem: 'ice', mp: 58, wisMin: 500, wisMax: 3999, baseMin: 290, baseMax: 770, mult: 1.0, hits: 1, cap: 99999, note: '氷結全体 290〜770' },
+        'イオグランデ': { type: 'spell', elem: 'exp', mp: 60, wisMin: 500, wisMax: 3999, baseMin: 300, baseMax: 790, mult: 1.0, hits: 1, cap: 99999, note: '爆発全体 300〜790' },
+        'はやぶさ斬り': { type: 'phys', elem: 'slash', mp: 0, wisMin: 0, wisMax: 0, baseMin: 0, baseMax: 0, mult: 0.75, hits: 2, cap: 500, note: '0.75倍×2回 (1ヒット上限500)' },
+        'ばくれつけん': { type: 'phys', elem: 'slash', mp: 0, wisMin: 0, wisMax: 0, baseMin: 0, baseMax: 0, mult: 0.375, hits: 4, cap: 250, note: '0.375倍×4回 (1ヒット上限250)' },
+        'ギガブレイク': { type: 'level', elem: 'light', mp: 0, wisMin: 0, wisMax: 0, baseMin: 160, baseMax: 200, mult: 1.0, hits: 1, cap: 99999, note: 'Lv+160〜200 (Lv50で210〜250)' },
+        '火の息': { type: 'breath', elem: 'fire', mp: 3, wisMin: 0, wisMax: 0, baseMin: 8, baseMax: 18, mult: 1.0, hits: 1, cap: 99999, note: '全体 8〜18' },
+        '煉獄火炎': { type: 'breath', elem: 'fire', mp: 64, wisMin: 0, wisMax: 0, baseMin: 220, baseMax: 260, mult: 1.0, hits: 1, cap: 99999, note: '全体 220〜260 (休み20%)' }
+      }
+    };
+
+    let damageRulesState = structuredClone(DEFAULT_DAMAGE_RULES);
+
+    function loadDamageRulesState() {
+      try {
+        const raw = localStorage.getItem(DAMAGE_RULES_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          damageRulesState = {
+            ...structuredClone(DEFAULT_DAMAGE_RULES),
+            ...parsed,
+            moves: { ...DEFAULT_DAMAGE_RULES.moves, ...(parsed.moves || {}) }
+          };
+        }
+      } catch {}
+      syncDamageRulesToInputs();
+    }
+
+    function saveDamageRulesState() {
+      try { localStorage.setItem(DAMAGE_RULES_KEY, JSON.stringify(damageRulesState)); } catch {}
+    }
+
+    function syncDamageRulesToInputs() {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = String(v); };
+      setVal('dmg-formula-phys', damageRulesState.physFormula);
+      setVal('dmg-jitter-phys', damageRulesState.physJitter);
+      setVal('dmg-jitter-spell', damageRulesState.spellJitter);
+      setVal('dmg-crit-atk-mult', damageRulesState.critAtkMult);
+      setVal('dmg-multi-jitter', damageRulesState.multiJitter);
+      setVal('dmg-cap-default', damageRulesState.capDefault);
+      setVal('dmg-testimony-notes', damageRulesState.testimonyNotes);
+      renderDamageMoveRulesTable();
+    }
+
+    function onDamageFormulaConfigChange() {
+      damageRulesState.physFormula = document.getElementById('dmg-formula-phys')?.value || 'atk / 2 - def / 4';
+      damageRulesState.physJitter = Number(document.getElementById('dmg-jitter-phys')?.value) || 0;
+      damageRulesState.spellJitter = Number(document.getElementById('dmg-jitter-spell')?.value) || 0;
+      damageRulesState.critAtkMult = Number(document.getElementById('dmg-crit-atk-mult')?.value) || 1.0;
+      damageRulesState.multiJitter = document.getElementById('dmg-multi-jitter')?.value || '-1,2';
+      damageRulesState.capDefault = Number(document.getElementById('dmg-cap-default')?.value) || 99999;
+      damageRulesState.testimonyNotes = document.getElementById('dmg-testimony-notes')?.value || '';
+      saveDamageRulesState();
+      renderDamageCalculator();
+    }
+
+    function resetDamageRulesToDefault() {
+      damageRulesState = structuredClone(DEFAULT_DAMAGE_RULES);
+      saveDamageRulesState();
+      syncDamageRulesToInputs();
+      renderDamageCalculator();
+      showToast('計算式・技テーブルを初期値に戻しました。');
+    }
+
+    function addDamageMoveRow() {
+      const name = `カスタム技_${Object.keys(damageRulesState.moves).length + 1}`;
+      damageRulesState.moves[name] = { type: 'spell', elem: 'fire', mp: 10, wisMin: 50, wisMax: 499, baseMin: 30, baseMax: 120, mult: 1.0, hits: 1, cap: 99999, note: '' };
+      saveDamageRulesState();
+      syncDamageMoveSelect();
+      renderDamageMoveRulesTable();
+      renderDamageCalculator();
+    }
+
+    function deleteDamageMoveRow(name) {
+      delete damageRulesState.moves[name];
+      saveDamageRulesState();
+      syncDamageMoveSelect();
+      renderDamageMoveRulesTable();
+      renderDamageCalculator();
+    }
+
+    function renameDamageMoveRow(oldName, newName) {
+      const trimmed = (newName || '').trim();
+      if (!trimmed || trimmed === oldName) return;
+      const rule = damageRulesState.moves[oldName];
+      if (!rule) return;
+      delete damageRulesState.moves[oldName];
+      damageRulesState.moves[trimmed] = rule;
+      saveDamageRulesState();
+      syncDamageMoveSelect(trimmed);
+      renderDamageMoveRulesTable();
+      renderDamageCalculator();
+    }
+
+    function updateDamageMoveField(name, field, rawVal) {
+      const rule = damageRulesState.moves[name];
+      if (!rule) return;
+      if (['mp','wisMin','wisMax','baseMin','baseMax','hits','cap'].includes(field)) {
+        rule[field] = Number(rawVal) || 0;
+      } else if (field === 'mult') {
+        rule[field] = Number(rawVal) || 1.0;
+      } else {
+        rule[field] = rawVal;
+      }
+      saveDamageRulesState();
+      renderDamageCalculator();
+    }
+
+    function syncDamageMoveSelect(preferredName = '') {
       const moveSel = document.getElementById('dmg-skill-select');
-      if (moveSel) {
-        const cur = moveSel.value;
-        moveSel.innerHTML = Object.keys(MOVE_DATABASE).map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
-        if (cur && MOVE_DATABASE[cur]) moveSel.value = cur;
+      if (!moveSel) return;
+      const cur = preferredName || moveSel.value;
+      const keys = Array.from(new Set([...Object.keys(damageRulesState.moves), ...Object.keys(MOVE_DATABASE)]));
+      moveSel.innerHTML = keys.map(k => `<option value="${escapeHtml(k)}">${escapeHtml(k)}</option>`).join('');
+      if (cur && keys.includes(cur)) moveSel.value = cur;
+    }
+
+    function renderDamageMoveRulesTable() {
+      const tbody = document.getElementById('dmg-move-rules-tbody');
+      if (!tbody) return;
+      const entries = Object.entries(damageRulesState.moves);
+      tbody.innerHTML = entries.map(([name, r]) => `
+        <tr>
+          <td class="py-1 px-1.5"><input type="text" value="${escapeHtml(name)}" onchange="renameDamageMoveRow('${escapeHtml(name)}', this.value)" class="w-28 px-1.5 py-1 border border-[#cbd5e1] rounded bg-white font-semibold" /></td>
+          <td class="py-1 px-1">
+            <select onchange="updateDamageMoveField('${escapeHtml(name)}','type',this.value)" class="px-1 py-1 border border-[#cbd5e1] rounded bg-white">
+              <option value="spell" ${r.type==='spell'?'selected':''}>呪文</option>
+              <option value="phys" ${r.type==='phys'?'selected':''}>物理</option>
+              <option value="breath" ${r.type==='breath'?'selected':''}>ブレス</option>
+              <option value="level" ${r.type==='level'?'selected':''}>Lv依存</option>
+            </select>
+          </td>
+          <td class="py-1 px-1">
+            <select onchange="updateDamageMoveField('${escapeHtml(name)}','elem',this.value)" class="px-1 py-1 border border-[#cbd5e1] rounded bg-white">
+              ${Object.entries(RESIST_LABELS).map(([k,v]) => `<option value="${k}" ${r.elem===k?'selected':''}>${v}</option>`).join('')}
+            </select>
+          </td>
+          <td class="py-1 px-1"><input type="number" value="${r.mp ?? 0}" onchange="updateDamageMoveField('${escapeHtml(name)}','mp',this.value)" class="w-12 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" value="${r.wisMin ?? 0}" onchange="updateDamageMoveField('${escapeHtml(name)}','wisMin',this.value)" class="w-14 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" value="${r.wisMax ?? 0}" onchange="updateDamageMoveField('${escapeHtml(name)}','wisMax',this.value)" class="w-14 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" value="${r.baseMin ?? 0}" onchange="updateDamageMoveField('${escapeHtml(name)}','baseMin',this.value)" class="w-14 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" value="${r.baseMax ?? 0}" onchange="updateDamageMoveField('${escapeHtml(name)}','baseMax',this.value)" class="w-14 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" step="0.05" value="${r.mult ?? 1}" onchange="updateDamageMoveField('${escapeHtml(name)}','mult',this.value)" class="w-14 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" min="1" value="${r.hits ?? 1}" onchange="updateDamageMoveField('${escapeHtml(name)}','hits',this.value)" class="w-11 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1"><input type="number" value="${r.cap ?? 99999}" onchange="updateDamageMoveField('${escapeHtml(name)}','cap',this.value)" class="w-16 px-1 py-1 border border-[#cbd5e1] rounded font-mono" /></td>
+          <td class="py-1 px-1.5"><input type="text" value="${escapeHtml(r.note || '')}" onchange="updateDamageMoveField('${escapeHtml(name)}','note',this.value)" class="w-36 px-1.5 py-1 border border-[#cbd5e1] rounded bg-white" /></td>
+          <td class="py-1 px-1 text-center"><button type="button" onclick="deleteDamageMoveRow('${escapeHtml(name)}')" class="text-[#b91c1c] hover:underline">削除</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function evalPhysFormula(atk, def, lv, wis) {
+      try {
+        const fn = new Function('atk', 'def', 'lv', 'wis', `return (${damageRulesState.physFormula || 'atk / 2 - def / 4'});`);
+        const v = Number(fn(atk, def, lv, wis));
+        return Number.isFinite(v) ? Math.max(0, v) : Math.max(0, atk / 2 - def / 4);
+      } catch {
+        return Math.max(0, atk / 2 - def / 4);
       }
     }
 
     function calcDamageByCalculatorRule(attacker, defender, moveName, opts = {}) {
+      const rule = damageRulesState.moves[moveName];
       const db = MOVE_DATABASE[moveName] || { type: 'phys', elem: 'slash', mult: 1.0, base: 0, scale: 0 };
+      const kind = rule?.type || db.type || 'phys';
+      const elem = rule?.elem || db.elem || 'slash';
+      const lv = opts.atkLevel || 50;
       const atk = (attacker.stats?.atk || 0) * ({ '-2': 0.5, '-1': 0.75, '0': 1, '1': 1.25, '2': 1.5 }[String(opts.atkStage || 0)] ?? 1);
       const def = (defender.stats?.def || 0) * ({ '-2': 0.2, '-1': 0.6, '0': 1, '1': 1.4, '2': 1.8 }[String(opts.defStage || 0)] ?? 1);
       const wis = (attacker.stats?.wis || 0) * ({ '-2': 0.2, '-1': 0.6, '0': 1, '1': 1.4, '2': 1.8 }[String(opts.wisStage || 0)] ?? 1);
 
-      let baseValue = db.type === 'phys' ? Math.max(0, atk * 0.5 - def * 0.25) :
-        (db.type === 'spell' ? (db.base || 0) + wis * (db.scale || 0.5) : (db.base || 300) + (opts.atkLevel || 50) * 1.5);
-      const mult = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : (db.mult || 1.0);
+      let baseValue = 0;
+      if (kind === 'spell' && rule) {
+        const wMin = rule.wisMin ?? 50, wMax = rule.wisMax ?? 499;
+        const ratio = wMax > wMin ? Math.max(0, Math.min(1, (wis - wMin) / (wMax - wMin))) : 0;
+        baseValue = (rule.baseMin ?? 0) + ratio * ((rule.baseMax ?? 0) - (rule.baseMin ?? 0));
+      } else if (kind === 'breath' && rule) {
+        const bMin = rule.baseMin ?? 10, bMax = rule.baseMax ?? bMin;
+        baseValue = bMin + Math.random() * Math.max(0, bMax - bMin);
+      } else if (kind === 'level' && rule) {
+        const bMin = rule.baseMin ?? 160, bMax = rule.baseMax ?? bMin;
+        baseValue = lv + bMin + Math.random() * Math.max(0, bMax - bMin);
+      } else if (kind === 'phys') {
+        baseValue = evalPhysFormula(atk, def, lv, wis);
+      } else {
+        baseValue = (db.base || 0) + wis * (db.scale || 0.5);
+      }
+
+      const mult = Number(opts.multOverride) > 0 ? Number(opts.multOverride) : (rule?.mult ?? db.mult ?? 1.0);
       const resMap = defender.resistsBySize?.[defender.size] || defender.resists || {};
       const brkDrop = opts.breakLevel === 'big' ? 25 : (opts.breakLevel === 'small' || opts.breakLevel === 'all') ? 10 : 0;
-      const effRes = Math.max(-100, Math.min(125, (resMap[db.elem] ?? 0) - brkDrop));
+      const effRes = Math.max(-100, Math.min(125, (resMap[elem] ?? 0) - brkDrop));
       const resMult = (100 - effRes) / 100;
       const guardMult = opts.guardMode === 'big' ? 0.1 : (opts.guardMode === 'guard' ? 0.5 : 1.0);
-      const jitter = 0.94 + Math.random() * 0.12;
-      const damage = Math.max(0, Math.round(baseValue * mult * resMult * guardMult * (opts.rocketMult || 1) * jitter));
-      return { damage, effectiveResist: effRes, resistMultiplier: resMult };
+      const fubahaMult = kind === 'breath' ? ({ 0: 1, 1: 0.5, 2: 0.25 }[Number(opts.fubahaStage || 0)] ?? 1) : 1;
+      const jitterSpan = kind === 'spell' ? (damageRulesState.spellJitter ?? 0.05) : (damageRulesState.physJitter ?? 0.0625);
+      const jitter = 1 - jitterSpan + Math.random() * (jitterSpan * 2);
+
+      const hits = Math.max(1, Number(rule?.hits || 1));
+      const cap = Math.max(1, Number(rule?.cap || damageRulesState.capDefault || 99999));
+      const [mMin, mMax] = (damageRulesState.multiJitter || '-1,2').split(',').map(n => Number(n.trim()) || 0);
+
+      let total = 0;
+      for (let i = 0; i < hits; i++) {
+        let h = Math.floor(baseValue * mult * resMult * guardMult * fubahaMult * (opts.rocketMult || 1) * jitter);
+        if (hits > 1 && h > 0) {
+          h += Math.round(mMin + Math.random() * (mMax - mMin));
+        }
+        total += Math.min(cap, Math.max(0, h));
+      }
+      return { damage: total, effectiveResist: effRes, resistMultiplier: resMult };
     }
 
     let dmgPinnedIds = new Set();
@@ -1635,6 +1914,7 @@
     }
 
     initStartupJsonSelect();
+    loadDamageRulesState();
     loadCrudState();
     renderAll();
   </script>
