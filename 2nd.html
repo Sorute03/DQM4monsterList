@@ -664,6 +664,73 @@
       updateHeaderSummary();
     }
 
+
+    const STARTUP_JSON_PREF_KEY = 'dqm_tool_startup_json_v1';
+
+    function onStartupJsonSourceChange(url) {
+      try {
+        if (url) localStorage.setItem(STARTUP_JSON_PREF_KEY, url);
+        else localStorage.removeItem(STARTUP_JSON_PREF_KEY);
+      } catch (e) {
+        console.warn('startup json pref save failed:', e);
+      }
+    }
+
+    function applyImportedJsonPayload(data, sourceLabel = 'JSON') {
+      if (!data || typeof data !== 'object') return false;
+      if (Array.isArray(data)) {
+        CATALOG_MONSTERS = data;
+      } else {
+        if (Array.isArray(data.monsters)) CATALOG_MONSTERS = data.monsters;
+        if (Array.isArray(data.skills)) SKILL_TREES = data.skills;
+        if (Array.isArray(data.traits)) TRAITS_LIST = data.traits;
+        if (Array.isArray(data.tokugis)) TOKUGI_LIST = data.tokugis;
+        if (Array.isArray(data.accessories)) ACCESSORIES = data.accessories;
+      }
+      saveCrudState();
+      renderAll();
+      showToast(`${sourceLabel} を読み込みました。`);
+      return true;
+    }
+
+    async function loadStartupJsonUrl(url, silent = false) {
+      if (!url) return false;
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return applyImportedJsonPayload(data, url);
+      } catch (err) {
+        console.warn('startup json load failed:', url, err);
+        if (!silent) showToast(`JSONの読込に失敗しました: ${url}`);
+        return false;
+      }
+    }
+
+    function loadSelectedStartupJsonNow() {
+      const sel = document.getElementById('startup-json-select');
+      const url = sel ? sel.value : '';
+      if (!url) {
+        showToast('起動時JSONが選択されていません。');
+        return;
+      }
+      loadStartupJsonUrl(url, false);
+    }
+
+    function initStartupJsonSelect() {
+      const sel = document.getElementById('startup-json-select');
+      if (!sel) return;
+      try {
+        const saved = localStorage.getItem(STARTUP_JSON_PREF_KEY) || '';
+        if (saved && Array.from(sel.options).some(o => o.value === saved)) {
+          sel.value = saved;
+        }
+      } catch {}
+    }
+
+    window.onStartupJsonSourceChange = onStartupJsonSourceChange;
+    window.loadSelectedStartupJsonNow = loadSelectedStartupJsonNow;
+
     function loadCrudState() {
       idbGetState().then(data => {
         if (data && typeof data === 'object') {
@@ -1365,6 +1432,7 @@
       renderParty();
     }
 
+    initStartupJsonSelect();
     loadCrudState();
     renderAll();
   </script>
