@@ -729,7 +729,7 @@
       el.textContent = `[IndexedDB] モンスター ${CATALOG_MONSTERS.length}件 / スキル ${SKILL_TREES.length}件 / 特性 ${TRAITS_LIST.length}件 / 特技 ${TOKUGI_LIST.length}件 / アクセサリ ${ACCESSORIES.length}件`;
     }
 
-    function switchMainTab(tabId) {
+    window.switchMainTab = function switchMainTab(tabId) {
       ['catalog', 'skills', 'builder', 'compare', 'damage', 'party'].forEach(t => {
         const panel = document.getElementById(`main-panel-${t}`);
         const btn = document.getElementById(`tab-btn-${t}`);
@@ -941,8 +941,7 @@
           if (item) {
             document.getElementById('ec-name').value = item.name;
             document.getElementById('ec-description').value = item.desc || '';
-            document.getElementById('ec-skill-lineup').value = (item.items || []).map(i => `${i.name}_${i.sp}`).join('
-');
+            document.getElementById('ec-skill-lineup').value = (item.items || []).map(i => `${i.name}_${i.sp}`).join('\n');
           }
         } else if (kind === 'trait') {
           const item = TRAITS_LIST.find(x => x.id === editId);
@@ -989,15 +988,13 @@
       if (!name) return;
       const ta = document.getElementById('ec-skill-lineup');
       const cur = ta.value.trim();
-      ta.value = cur ? `${cur}
-${name}_${sp}` : `${name}_${sp}`;
+      ta.value = cur ? `${cur}\n${name}_${sp}` : `${name}_${sp}`;
       refreshEcSkillLineupPreview();
     }
 
     function refreshEcSkillLineupPreview() {
       const raw = document.getElementById('ec-skill-lineup')?.value || '';
-      const lines = raw.split('
-').map(s => s.trim()).filter(Boolean);
+      const lines = raw.split('\n').map(s => s.trim()).filter(Boolean);
       const countEl = document.getElementById('ec-sf-items-count');
       const prevEl = document.getElementById('ec-sf-items-preview');
       if (countEl) countEl.textContent = `${lines.length}項目`;
@@ -1016,8 +1013,7 @@ ${name}_${sp}` : `${name}_${sp}`;
 
       if (kind === 'skill') {
         const items = document.getElementById('ec-skill-lineup').value
-          .split('
-').map(s => s.trim()).filter(Boolean)
+          .split('\n').map(s => s.trim()).filter(Boolean)
           .map(line => {
             const idx = line.lastIndexOf('_');
             return idx === -1 ? { name: line, sp: 0 } : { name: line.slice(0, idx), sp: Number(line.slice(idx + 1)) || 0 };
