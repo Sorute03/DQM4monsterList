@@ -258,96 +258,173 @@
       <div id="compare-content" class="space-y-4"></div>
     </section>
 
-    <!-- 5. ダメージ計算機パネル -->
-    <section id="main-panel-damage" class="hidden bg-white rounded-xl shadow-sm border border-slate-200 p-4 sm:p-6 space-y-4">
-      <div class="border-b border-slate-200 pb-3">
-        <h2 class="text-lg font-bold text-slate-900">ダメージ計算機</h2>
-        <p class="text-xs text-slate-600">攻撃側・防御側の耐性と各種補正から与ダメージと確定数を計算します。</p>
-      </div>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-          <div class="text-xs font-bold text-slate-700">攻撃側モンスター</div>
-          <select id="dmg-atk-monster" onchange="renderDamageCalculator()" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white"></select>
+    <!-- 5. ダメージ計算機パネル (hyperWiki DQM4 damage-calc UI準拠) -->
+    <section id="main-panel-damage" class="hidden bg-[#f4f6f9] rounded-xl shadow-sm border border-[#cbd5e1] p-4 sm:p-6 space-y-5 text-[#1e293b]">
+      <div class="bg-white border-l-4 border-[#1d4ed8] rounded-r-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shadow-xs">
+        <div>
+          <h2 class="text-lg font-bold text-[#0f172a]">ダメージ計算ツール</h2>
+          <p class="text-xs text-[#475569]">攻撃する側と受ける側のモンスター・スキル・補正を設定すると、出し得るダメージの範囲と詳細計算を表示します。</p>
         </div>
-        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-          <div class="text-xs font-bold text-slate-700">防御側モンスター</div>
-          <select id="dmg-def-monster" onchange="renderDamageCalculator()" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white"></select>
-        </div>
-        <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
-          <div class="text-xs font-bold text-slate-700">使用特技・呪文</div>
-          <select id="dmg-skill-select" onchange="renderDamageCalculator()" class="w-full px-3 py-2 text-xs sm:text-sm border border-slate-300 rounded-lg bg-white"></select>
-          <div id="dmg-move-info" class="text-[11px] text-slate-600 leading-relaxed"></div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <button type="button" onclick="loadPartyIntoDamageCalc('ally')" class="px-3 py-1.5 rounded border border-[#93c5fd] bg-[#eff6ff] text-[#1d4ed8] font-semibold hover:bg-[#dbeafe]">味方編成から読込</button>
+          <button type="button" onclick="loadPartyIntoDamageCalc('enemy')" class="px-3 py-1.5 rounded border border-[#fca5a5] bg-[#fef2f2] text-[#b91c1c] font-semibold hover:bg-[#fee2e2]">敵編成から読込</button>
+          <button type="button" onclick="resetDamageCalcOptions()" class="px-3 py-1.5 rounded border border-[#cbd5e1] bg-white text-[#334155] font-semibold hover:bg-[#f8fafc]">条件リセット</button>
         </div>
       </div>
-      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">攻撃Lv</span>
-          <input id="dmg-atk-level" type="number" min="1" max="100" value="50" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white" />
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">攻撃段階</span>
-          <select id="dmg-atk-stage" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white">
-            <option value="-2">-2段階</option><option value="-1">-1段階</option><option value="0" selected>0段階</option><option value="1">+1段階</option><option value="2">+2段階</option>
-          </select>
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">賢さ段階</span>
-          <select id="dmg-wis-stage" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white">
-            <option value="-2">-2段階</option><option value="-1">-1段階</option><option value="0" selected>0段階</option><option value="1">+1段階</option><option value="2">+2段階</option>
-          </select>
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">守備段階</span>
-          <select id="dmg-def-stage" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white">
-            <option value="-2">-2段階</option><option value="-1">-1段階</option><option value="0" selected>0段階</option><option value="1">+1段階</option><option value="2">+2段階</option>
-          </select>
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">防御行動</span>
-          <select id="dmg-guard" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white">
-            <option value="none" selected>なし</option>
-            <option value="guard">ぼうぎょ (0.5倍)</option>
-            <option value="big">だいぼうぎょ (0.1倍)</option>
-          </select>
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">フバーハ</span>
-          <select id="dmg-fubaha" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white">
-            <option value="0" selected>なし</option>
-            <option value="1">1段階 (0.5倍)</option>
-            <option value="2">2段階 (0.25倍)</option>
-          </select>
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">ブレイク</span>
-          <select id="dmg-break" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-slate-300 rounded bg-white">
-            <option value="none" selected>ブレイクなし</option>
-            <option value="small">ブレイク小 (-10)</option>
-            <option value="big">ブレイク大 (-25)</option>
-            <option value="all">全ガードブレイク (-10)</option>
-          </select>
-        </label>
-        <label class="space-y-1">
-          <span class="block text-[11px] text-slate-600">倍率上書き / ロケスタ</span>
-          <div class="flex gap-1">
-            <input id="dmg-mult-override" type="number" step="0.05" placeholder="倍率" onchange="renderDamageCalculator()" class="w-1/2 px-1.5 py-1 border border-slate-300 rounded bg-white" />
-            <select id="dmg-rocket" onchange="renderDamageCalculator()" class="w-1/2 px-1 py-1 border border-slate-300 rounded bg-white">
-              <option value="1" selected>ロケ通常</option>
-              <option value="1.2">1T目 (×1.2)</option>
-              <option value="0.9">2T目以降 (×0.9)</option>
-            </select>
+
+      <!-- 攻撃側・防御側・特技カード (hyperWiki 2カラム＋特技ブロック) -->
+      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+        <!-- 攻撃側 -->
+        <div class="xl:col-span-5 bg-white border border-[#cbd5e1] rounded-lg overflow-hidden shadow-xs">
+          <div class="bg-[#1e3a8a] text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
+            <span>攻撃する側（アタッカー）</span>
+            <span id="dmg-atk-meta" class="font-normal text-[#bfdbfe]">-</span>
           </div>
-        </label>
+          <div class="p-3.5 space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="sm:col-span-2">
+                <label for="dmg-atk-monster" class="block font-semibold text-[#334155] mb-1">モンスター</label>
+                <select id="dmg-atk-monster" onchange="renderDamageCalculator()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded bg-white text-sm"></select>
+              </div>
+              <div>
+                <label for="dmg-atk-level" class="block font-semibold text-[#334155] mb-1">Lv</label>
+                <input id="dmg-atk-level" type="number" min="1" max="100" value="50" onchange="renderDamageCalculator()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded bg-white font-mono text-sm" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-[#f8fafc] p-2.5 rounded border border-[#e2e8f0]">
+              <div>
+                <label for="dmg-atk-stage" class="block text-[11px] font-semibold text-[#475569] mb-0.5">攻撃ランク</label>
+                <select id="dmg-atk-stage" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white">
+                  <option value="-2">-2 (0.5x)</option><option value="-1">-1 (0.75x)</option><option value="0" selected>±0 (1.0x)</option><option value="1">+1 (1.25x)</option><option value="2">+2 (1.5x)</option>
+                </select>
+              </div>
+              <div>
+                <label for="dmg-wis-stage" class="block text-[11px] font-semibold text-[#475569] mb-0.5">賢さランク</label>
+                <select id="dmg-wis-stage" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white">
+                  <option value="-2">-2</option><option value="-1">-1</option><option value="0" selected>±0</option><option value="1">+1</option><option value="2">+2</option>
+                </select>
+              </div>
+              <div>
+                <label for="dmg-rocket" class="block text-[11px] font-semibold text-[#475569] mb-0.5">ロケスタ</label>
+                <select id="dmg-rocket" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white">
+                  <option value="1" selected>通常</option><option value="1.2">1T目 (×1.2)</option><option value="0.9">2T目以降 (×0.9)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="dmg-atk-skill-preset" class="block text-[11px] font-semibold text-[#475569] mb-0.5">スキル反映</label>
+                <select id="dmg-atk-skill-preset" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white"></select>
+              </div>
+              <div>
+                <label for="dmg-atk-acc-preset" class="block text-[11px] font-semibold text-[#475569] mb-0.5">アクセサリー反映</label>
+                <select id="dmg-atk-acc-preset" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white"></select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 特技・条件 -->
+        <div class="xl:col-span-2 bg-white border border-[#cbd5e1] rounded-lg overflow-hidden shadow-xs flex flex-col">
+          <div class="bg-[#334155] text-white px-3 py-2 text-xs font-bold text-center">
+            特技・補正
+          </div>
+          <div class="p-3 space-y-2.5 text-xs flex-1">
+            <div>
+              <label for="dmg-skill-select" class="block font-semibold text-[#334155] mb-1">使用特技</label>
+              <select id="dmg-skill-select" onchange="renderDamageCalculator()" class="w-full px-2 py-1.5 border border-[#94a3b8] rounded bg-white font-semibold"></select>
+            </div>
+            <div>
+              <label for="dmg-mult-override" class="block font-semibold text-[#334155] mb-1">威力倍率上書き</label>
+              <input id="dmg-mult-override" type="number" step="0.05" placeholder="自動" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white font-mono" />
+            </div>
+            <div id="dmg-move-info" class="p-2 rounded bg-[#f1f5f9] border border-[#e2e8f0] text-[11px] text-[#334155] leading-snug"></div>
+          </div>
+        </div>
+
+        <!-- 防御側 -->
+        <div class="xl:col-span-5 bg-white border border-[#cbd5e1] rounded-lg overflow-hidden shadow-xs">
+          <div class="bg-[#991b1b] text-white px-4 py-2 text-xs font-bold flex items-center justify-between">
+            <span>受ける側（ディフェンダー）</span>
+            <span id="dmg-def-meta" class="font-normal text-[#fecaca]">-</span>
+          </div>
+          <div class="p-3.5 space-y-3 text-xs">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="sm:col-span-2">
+                <label for="dmg-def-monster" class="block font-semibold text-[#334155] mb-1">モンスター</label>
+                <select id="dmg-def-monster" onchange="renderDamageCalculator()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded bg-white text-sm"></select>
+              </div>
+              <div>
+                <label for="dmg-def-stage" class="block font-semibold text-[#334155] mb-1">守備ランク</label>
+                <select id="dmg-def-stage" onchange="renderDamageCalculator()" class="w-full px-2.5 py-1.5 border border-[#94a3b8] rounded bg-white text-sm">
+                  <option value="-2">-2</option><option value="-1">-1</option><option value="0" selected>±0</option><option value="1">+1</option><option value="2">+2</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 bg-[#f8fafc] p-2.5 rounded border border-[#e2e8f0]">
+              <div>
+                <label for="dmg-guard" class="block text-[11px] font-semibold text-[#475569] mb-0.5">防御行動</label>
+                <select id="dmg-guard" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white">
+                  <option value="none" selected>なし</option><option value="guard">ぼうぎょ (0.5x)</option><option value="big">だいぼうぎょ (0.1x)</option>
+                </select>
+              </div>
+              <div>
+                <label for="dmg-fubaha" class="block text-[11px] font-semibold text-[#475569] mb-0.5">フバーハ</label>
+                <select id="dmg-fubaha" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white">
+                  <option value="0" selected>なし</option><option value="1">1段階 (0.5x)</option><option value="2">2段階 (0.25x)</option>
+                </select>
+              </div>
+              <div>
+                <label for="dmg-break" class="block text-[11px] font-semibold text-[#475569] mb-0.5">ブレイク</label>
+                <select id="dmg-break" onchange="renderDamageCalculator()" class="w-full px-2 py-1 border border-[#cbd5e1] rounded bg-white">
+                  <option value="none" selected>なし</option><option value="small">小 (-10)</option><option value="big">大 (-25)</option><option value="all">全ガード (-10)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-x-3 gap-y-1.5 pt-0.5 text-[11px]">
+              <label class="inline-flex items-center gap-1 cursor-pointer"><input id="dmg-mod-crit" type="checkbox" onchange="renderDamageCalculator()" /><span>会心の一撃</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer"><input id="dmg-mod-kotsu" type="checkbox" onchange="renderDamageCalculator()" /><span>コツ (×1.15)</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer"><input id="dmg-mod-size" type="checkbox" onchange="renderDamageCalculator()" /><span>キラー (×1.2)</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer"><input id="dmg-mod-fighting" type="checkbox" onchange="renderDamageCalculator()" /><span>とうそう (×1.25)</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer"><input id="dmg-mod-protect" type="checkbox" onchange="renderDamageCalculator()" /><span>ぼうえい (×0.75)</span></label>
+              <label class="inline-flex items-center gap-1 cursor-pointer"><input id="dmg-mod-metal" type="checkbox" onchange="renderDamageCalculator()" /><span>メタルボディ (×1/3)</span></label>
+            </div>
+          </div>
+        </div>
       </div>
-      <div class="flex flex-wrap gap-3 text-xs">
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="dmg-mod-crit" type="checkbox" onchange="renderDamageCalculator()" /><span>会心の一撃</span></label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="dmg-mod-kotsu" type="checkbox" onchange="renderDamageCalculator()" /><span>属性のコツ (×1.15)</span></label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="dmg-mod-size" type="checkbox" onchange="renderDamageCalculator()" /><span>スモール/ラージキラー (×1.2)</span></label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="dmg-mod-fighting" type="checkbox" onchange="renderDamageCalculator()" /><span>とうそうほんのう (×1.25)</span></label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="dmg-mod-protect" type="checkbox" onchange="renderDamageCalculator()" /><span>ぼうえいほんのう (×0.75)</span></label>
-        <label class="inline-flex items-center gap-1.5 cursor-pointer"><input id="dmg-mod-metal" type="checkbox" onchange="renderDamageCalculator()" /><span>メタルボディ (×1/3)</span></label>
+
+      <!-- ダメージ範囲・確定数・計算内訳 -->
+      <div id="dmg-calc-result" class="bg-white border border-[#cbd5e1] rounded-lg p-4 space-y-3 shadow-xs"></div>
+
+      <!-- 全モンスターへのダメージ一覧（ピン留め優先・平均降順） -->
+      <div class="bg-white border border-[#cbd5e1] rounded-lg overflow-hidden shadow-xs">
+        <div class="bg-[#f8fafc] border-b border-[#cbd5e1] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-[#0f172a]">全モンスターへのダメージ一覧</h3>
+          <span class="text-[11px] text-[#475569]">★ピン留め優先 → 平均ダメージ降順</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-[#f1f5f9] border-b border-[#cbd5e1] text-[#334155]">
+                <th class="py-2 px-2.5 w-10">★</th>
+                <th class="py-2 px-2.5">モンスター</th>
+                <th class="py-2 px-2">サイズ</th>
+                <th class="py-2 px-2 text-right">HP</th>
+                <th class="py-2 px-2 text-right">実質耐性</th>
+                <th class="py-2 px-2 text-right">最小</th>
+                <th class="py-2 px-2 text-right">平均</th>
+                <th class="py-2 px-2 text-right">最大</th>
+                <th class="py-2 px-2.5 text-right">確定数</th>
+              </tr>
+            </thead>
+            <tbody id="dmg-all-monsters-tbody" class="divide-y divide-[#e2e8f0]"></tbody>
+          </table>
+        </div>
       </div>
-      <div id="dmg-calc-result" class="p-4 rounded-xl border border-indigo-200 bg-indigo-50/50 space-y-3 text-sm"></div>
     </section>
 
     <!-- 6. パーティ編成・勝率パネル -->
@@ -1347,13 +1424,85 @@
       return { damage, effectiveResist: effRes, resistMultiplier: resMult };
     }
 
+    let dmgPinnedIds = new Set();
+
+    function populateDamagePresets() {
+      const skSel = document.getElementById('dmg-atk-skill-preset');
+      if (skSel) {
+        const cur = skSel.value;
+        skSel.innerHTML = '<option value="">なし</option>' + SKILL_TREES.map(s => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join('');
+        skSel.value = cur;
+      }
+      const accSel = document.getElementById('dmg-atk-acc-preset');
+      if (accSel) {
+        const cur = accSel.value;
+        accSel.innerHTML = '<option value="">なし</option>' + ACCESSORIES.map(a => `<option value="${escapeHtml(a.id)}">${escapeHtml(a.name)}</option>`).join('');
+        accSel.value = cur;
+      }
+    }
+
+    function getEffectiveAttacker(baseMonster) {
+      const clone = structuredClone(baseMonster);
+      clone.stats = clone.stats || {};
+      const accId = document.getElementById('dmg-atk-acc-preset')?.value;
+      const acc = ACCESSORIES.find(a => a.id === accId);
+      if (acc?.stats) {
+        ['hp','mp','atk','def','agi','wis'].forEach(k => {
+          clone.stats[k] = (clone.stats[k] || 0) + (Number(acc.stats[k]) || 0);
+        });
+      }
+      return clone;
+    }
+
+    function loadPartyIntoDamageCalc(side) {
+      const member = partyState[side]?.[0];
+      if (!member) {
+        showToast(`${side === 'ally' ? '味方' : '敵'}パーティにモンスターがいません。`);
+        return;
+      }
+      const targetId = side === 'ally' ? 'dmg-atk-monster' : 'dmg-def-monster';
+      const el = document.getElementById(targetId);
+      if (el && CATALOG_MONSTERS.some(m => m.id === member.id)) {
+        el.value = member.id;
+        renderDamageCalculator();
+        showToast(`${member.name} を読込ました。`);
+      }
+    }
+
+    function resetDamageCalcOptions() {
+      ['dmg-atk-stage','dmg-wis-stage','dmg-def-stage'].forEach(id => { const el = document.getElementById(id); if (el) el.value = '0'; });
+      const guard = document.getElementById('dmg-guard'); if (guard) guard.value = 'none';
+      const fubaha = document.getElementById('dmg-fubaha'); if (fubaha) fubaha.value = '0';
+      const brk = document.getElementById('dmg-break'); if (brk) brk.value = 'none';
+      const rocket = document.getElementById('dmg-rocket'); if (rocket) rocket.value = '1';
+      const mult = document.getElementById('dmg-mult-override'); if (mult) mult.value = '';
+      ['dmg-mod-crit','dmg-mod-kotsu','dmg-mod-size','dmg-mod-fighting','dmg-mod-protect','dmg-mod-metal'].forEach(id => {
+        const el = document.getElementById(id); if (el) el.checked = false;
+      });
+      renderDamageCalculator();
+    }
+
+    function toggleDmgPin(id) {
+      if (dmgPinnedIds.has(id)) dmgPinnedIds.delete(id);
+      else dmgPinnedIds.add(id);
+      renderDamageCalculator();
+    }
+
     function renderDamageCalculator() {
+      populateDamagePresets();
       const box = document.getElementById('dmg-calc-result');
       if (!box || !CATALOG_MONSTERS.length) return;
-      const atkM = CATALOG_MONSTERS.find(m => m.id === document.getElementById('dmg-atk-monster')?.value) || CATALOG_MONSTERS[0];
+      const rawAtk = CATALOG_MONSTERS.find(m => m.id === document.getElementById('dmg-atk-monster')?.value) || CATALOG_MONSTERS[0];
       const defM = CATALOG_MONSTERS.find(m => m.id === document.getElementById('dmg-def-monster')?.value) || CATALOG_MONSTERS[0];
+      const atkM = getEffectiveAttacker(rawAtk);
       const moveName = document.getElementById('dmg-skill-select')?.value || 'ギガブレイク';
-      const mv = MOVE_DATABASE[moveName] || { desc: '', elem: 'slash' };
+      const mv = MOVE_DATABASE[moveName] || { desc: '', elem: 'slash', type: 'phys' };
+
+      const atkMeta = document.getElementById('dmg-atk-meta');
+      if (atkMeta) atkMeta.textContent = `${atkM.size} / ATK ${atkM.stats?.atk ?? 0} / WIS ${atkM.stats?.wis ?? 0}`;
+      const defMeta = document.getElementById('dmg-def-meta');
+      if (defMeta) defMeta.textContent = `${defM.size} / HP ${defM.stats?.hp ?? 0} / DEF ${defM.stats?.def ?? 0}`;
+
       const infoEl = document.getElementById('dmg-move-info');
       if (infoEl) infoEl.textContent = `${mv.desc}（属性: ${RESIST_LABELS[mv.elem] || mv.elem}）`;
 
@@ -1363,16 +1512,69 @@
         wisStage: Number(document.getElementById('dmg-wis-stage')?.value) || 0,
         defStage: Number(document.getElementById('dmg-def-stage')?.value) || 0,
         guardMode: document.getElementById('dmg-guard')?.value || 'none',
+        fubahaStage: Number(document.getElementById('dmg-fubaha')?.value) || 0,
         breakLevel: document.getElementById('dmg-break')?.value || 'none',
         multOverride: Number(document.getElementById('dmg-mult-override')?.value) || 0,
         rocketMult: Number(document.getElementById('dmg-rocket')?.value) || 1
       };
-      const samples = Array.from({ length: 300 }, () => calcDamageByCalculatorRule(atkM, defM, moveName, opts).damage);
-      const minD = Math.min(...samples), maxD = Math.max(...samples);
-      const avgD = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
-      const last = calcDamageByCalculatorRule(atkM, defM, moveName, opts);
-      const ko = avgD > 0 ? Math.ceil((defM.stats?.hp || 1) / avgD) : '∞';
-      box.innerHTML = `<div class="flex flex-wrap items-center justify-between gap-2"><div><div class="text-xs text-slate-600">${escapeHtml(atkM.name)} → ${escapeHtml(defM.name)} (HP ${defM.stats?.hp || 1})</div><div class="text-2xl font-bold text-indigo-700 font-mono">${minD} ～ ${maxD} <span class="text-sm font-normal text-slate-700">平均 ${avgD}</span></div></div><div class="text-xs font-mono bg-white p-3 rounded-lg border border-indigo-100">実質耐性: ${last.effectiveResist} (×${last.resistMultiplier.toFixed(2)}) / 確定: <strong>${ko}発</strong></div></div>`;
+
+      const computeRange = (targetDef) => {
+        const samples = Array.from({ length: 120 }, () => calcDamageByCalculatorRule(atkM, targetDef, moveName, opts).damage);
+        const minD = Math.min(...samples);
+        const maxD = Math.max(...samples);
+        const avgD = Math.round(samples.reduce((a, b) => a + b, 0) / samples.length);
+        const info = calcDamageByCalculatorRule(atkM, targetDef, moveName, opts);
+        return { minD, maxD, avgD, effRes: info.effectiveResist, resMult: info.resistMultiplier };
+      };
+
+      const mainRes = computeRange(defM);
+      const ko = mainRes.avgD > 0 ? Math.ceil((defM.stats?.hp || 1) / mainRes.avgD) : '∞';
+      box.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+          <div class="md:col-span-2 space-y-1">
+            <div class="text-xs text-[#475569] font-semibold">${escapeHtml(atkM.name)} → ${escapeHtml(defM.name)}（${escapeHtml(moveName)}）</div>
+            <div class="text-3xl font-bold text-[#1d4ed8] font-mono tracking-tight">
+              ${mainRes.minD} ～ ${mainRes.maxD}
+              <span class="text-base font-semibold text-[#0f172a] ml-2">平均 ${mainRes.avgD}</span>
+            </div>
+          </div>
+          <div class="bg-[#f8fafc] border border-[#e2e8f0] rounded-lg p-3 text-xs font-mono space-y-1">
+            <div>実質耐性: <strong>${mainRes.effRes}</strong> (×${mainRes.resMult.toFixed(2)})</div>
+            <div>敵HP: <strong>${defM.stats?.hp || 1}</strong> / 確定数: <strong class="text-[#b91c1c]">${ko}発</strong></div>
+          </div>
+        </div>
+        <div class="text-[11px] text-[#475569] bg-[#f8fafc] border-t border-[#e2e8f0] pt-2 font-mono">
+          計算内訳: 種別=${mv.type || 'phys'} / 属性=${RESIST_LABELS[mv.elem] || mv.elem} / Lv=${opts.atkLevel} / 攻${opts.atkStage} / 賢${opts.wisStage} / 守${opts.defStage} / ブレイク=${opts.breakLevel} / 防御=${opts.guardMode}
+        </div>
+      `;
+
+      const tbody = document.getElementById('dmg-all-monsters-tbody');
+      if (tbody) {
+        const list = CATALOG_MONSTERS.map(m => {
+          const r = computeRange(m);
+          const koVal = r.avgD > 0 ? Math.ceil((m.stats?.hp || 1) / r.avgD) : Infinity;
+          return { m, ...r, koVal, pinned: dmgPinnedIds.has(m.id) };
+        }).sort((a, b) => {
+          if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+          return b.avgD - a.avgD;
+        });
+
+        tbody.innerHTML = list.map(({ m, minD, maxD, avgD, effRes, koVal, pinned }) => `
+          <tr class="${pinned ? 'bg-[#fefce8]' : 'hover:bg-[#f8fafc]'}">
+            <td class="py-1.5 px-2.5">
+              <button type="button" onclick="toggleDmgPin('${escapeHtml(m.id)}')" class="text-sm ${pinned ? 'text-[#eab308]' : 'text-[#cbd5e1] hover:text-[#94a3b8]'}">${pinned ? '★' : '☆'}</button>
+            </td>
+            <td class="py-1.5 px-2.5 font-semibold text-[#0f172a]">${escapeHtml(m.name)}</td>
+            <td class="py-1.5 px-2">${escapeHtml(m.size)}</td>
+            <td class="py-1.5 px-2 text-right font-mono">${m.stats?.hp ?? 0}</td>
+            <td class="py-1.5 px-2 text-right font-mono">${effRes}</td>
+            <td class="py-1.5 px-2 text-right font-mono">${minD}</td>
+            <td class="py-1.5 px-2 text-right font-mono font-bold text-[#1d4ed8]">${avgD}</td>
+            <td class="py-1.5 px-2 text-right font-mono">${maxD}</td>
+            <td class="py-1.5 px-2.5 text-right font-mono">${Number.isFinite(koVal) ? `${koVal}発` : '∞'}</td>
+          </tr>
+        `).join('');
+      }
     }
 
     function renderCompare() {
